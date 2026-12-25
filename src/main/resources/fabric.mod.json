@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "id": "nightmare",
+  "version": "${version}",
+
+  "name": "Journey Mode",
+  "description": "Steve's final journey",
+  "authors": [
+    "elmi2305",
+    "shiroinfinity"
+  ],
+  "contact": {
+    "homepage": "https://itlesports.com/",
+    "sources": "https://github.com/elmi2305/Journey-Mode"
+  },
+
+  "license": "MIT",
+  "icon": "assets/nightmare/icon.png",
+
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.itlesports.nightmaremode.NightmareModeAddon"
+    ],
+    "btw:addon": [
+      "btw.community.nightmaremode.NightmareMode"
+    ]
+  },
+    "preLaunch": [
+
+    ],
+  "custom": {
+    "btw:addon_prefix": "NM"
+  },
+  "mixins": [
+    "nightmaremode.mixins.json"
+  ],
+
+  "accessWidener" : "NightmareMode.accesswidener",
+  "depends": {
+    "fabricloader": ">=0.14.9",
+    "minecraft": "1.6.4"
+  },
+  "suggests": {
+    "flamingo": "*"
+  }
+}

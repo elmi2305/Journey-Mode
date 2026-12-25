@@ -1,0 +1,44 @@
+# gradle
+.gradle/
+build/
+build_BTW/
+out/
+classes/
+
+# eclipse
+*.launch
+
+# idea
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# vscode
+.settings/
+.vscode/
+bin/
+.classpath
+.project
+
+# fabric
+run/
+
+# macos
+*.DS_Store
+
+# local dev/scratch files
+/src/main/java/com/itlesports/nightmaremode/util/dev/
+/src/main/BTWSRC/
+/src/main/tools/
+/src/main/scratch/
+/src/main/tests/
+/src/main/validation/
+/src/main/schematictesting/
+/src/main/journey-site/
+/src/main/.agents/
+/src/main/*.txt
+
+# markdown docs (except README)
+*.md
+!README.md
