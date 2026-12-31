@@ -159,6 +159,7 @@ public class ItemStackMixin {
     @Inject(method = "readFromNBT", at = @At("RETURN"))
     private void readExtendedDamage(NBTTagCompound tag, CallbackInfo ci) {
         ItemStack stack = (ItemStack)(Object)this;
+        com.itlesports.nightmaremode.util.NMIdMigration.migrateItemStack(stack);
         if (tag.hasKey("nmFullDamage") && stack.itemID >= 0 && stack.itemID < Item.itemsList.length
                 && Item.itemsList[stack.itemID] != null && stack.getMaxDamage() > Short.MAX_VALUE) {
             stack.setItemDamage(tag.getInteger("nmFullDamage"));

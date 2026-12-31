@@ -1052,36 +1052,7 @@ public abstract class EntityPlayerMixin extends EntityLivingBase implements Enti
 
     @Inject(method = "onLivingUpdate", at = @At("TAIL"))
     private void manageRunningFromPlayer(CallbackInfo ci){
-        if (this.worldObj.getDifficultyParameter(NMDifficultyParam.ShouldMobsBeBuffed.class) && !this.worldObj.isRemote && this.ticksExisted % 10 == 0) {
-            double range = NMUtils.getIsEclipse() ? 3 : 5;
-
-            List list = this.worldObj.getEntitiesWithinAABBExcludingEntity(this, this.boundingBox.expand(range, range, range));
-
-            for (Object tempEntity : list) {
-                if (!(tempEntity instanceof EntityAnimal tempAnimal)) continue;
-                if(tempAnimal == this.ridingEntity) continue;
-                if (tempAnimal.isSprinting() || tempAnimal instanceof EntityWolf) continue;
-                if (NMUtils.getIsMobEclipsed(tempAnimal)) {
-                    if(tempAnimal instanceof EntityChicken) continue;
-                    if(tempAnimal instanceof EntityPig) continue;
-                    if(tempAnimal instanceof EntitySheep) continue;
-                }
-                boolean isNotSneaking = !this.isSneaking();
-                boolean shouldHorseStayClose = tempAnimal instanceof EntityHorse horse
-                        && ((this.getHeldItem() != null
-                        && this.getHeldItem().itemID == BTWItems.wheat.itemID)
-                        || horse.getInLove() > 0
-                        || horse.isTame()
-                );
-                if(shouldHorseStayClose) continue;
-                boolean isHoldingItemToRunFrom = this.getHeldItem() != null && itemsToRunFrom.contains(this.getHeldItem().itemID);
-                boolean shouldRun = (isNotSneaking || isHoldingItemToRunFrom) && !tempAnimal.getLeashed();
-
-                if (!shouldRun) continue;
-                ((EntityAnimalInvoker) tempAnimal).invokeOnNearbyPlayerStartles((EntityPlayer)(Object)this);
-                break;
-            }
-        }
+        com.itlesports.nightmaremode.util.NMAnimalPanicRules.tickNearbyAnimals((EntityPlayer)(Object)this);
     }
 
 
@@ -1529,21 +1500,4 @@ public abstract class EntityPlayerMixin extends EntityLivingBase implements Enti
         EntityPlayer self = (EntityPlayer)(Object)this;
         AchievementEventDispatcher.triggerEvent(NMAchievementEvents.BlockBrokenEvent.class, self, new NMAchievementEvents.BlockBrokenEvent.BlockBrokenData(iBlockID, iBlockMetadata));
     }
-
-    @Unique
-    private static final List<Integer> itemsToRunFrom = new ArrayList<>(Arrays.asList(
-            Item.axeStone.itemID,
-            Item.swordIron.itemID,
-            Item.axeIron.itemID,
-            Item.swordDiamond.itemID,
-            Item.axeDiamond.itemID,
-            22580, // bone club
-            22568, // wood club
-            541, // steel axe
-            511, // steel sword
-            510, // battleaxe
-            NMItems.bloodSword.itemID,
-            NMItems.bloodAxe.itemID
-            // BTWItems crashes when attempted to be loaded here
-    ));
 }

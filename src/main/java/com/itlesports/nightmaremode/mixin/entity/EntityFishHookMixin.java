@@ -1,6 +1,8 @@
 package com.itlesports.nightmaremode.mixin.entity;
 
 import btw.item.BTWItems;
+import api.achievement.AchievementEventDispatcher;
+import api.achievement.AchievementEvents;
 import com.itlesports.nightmaremode.entity.EntityGiantSquid;
 import com.itlesports.nightmaremode.fishing.*;
 import com.itlesports.nightmaremode.network.FishingNet;
@@ -262,6 +264,7 @@ public abstract class EntityFishHookMixin extends Entity implements EntityFishHo
             ItemStack stack = new ItemStack(Item.itemsList[caught.spec.itemId]);
             spawnReeledItem(stack);
             if (com.itlesports.nightmaremode.util.ArmorSetHelper.isWearingCompleteAnglerSet(angler)) spawnReeledItem(stack.copy());
+            AchievementEventDispatcher.triggerEvent(AchievementEvents.ItemEvent.class, this.angler, stack);
         }
         if (caught.spec.fish) SkillHandler.incrementFishCaught(angler, caught.spec.rare);
         else if (caught.spec.rare) {

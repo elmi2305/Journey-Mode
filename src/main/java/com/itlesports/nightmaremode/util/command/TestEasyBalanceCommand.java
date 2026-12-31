@@ -14,13 +14,15 @@ public final class TestEasyBalanceCommand extends CommandBase {
     @Override public String getCommandUsage(ICommandSender sender) { return "/" + this.name; }
     @Override public int getRequiredPermissionLevel() { return 0; }
     @Override public boolean canCommandSenderUseCommand(ICommandSender sender) {
-        return (this.name.equals("testeasyhungerdrain") || this.name.equals("testeasydurability")
+        return NightmareMode.enableDevTools
+                && (this.name.equals("testeasyhungerdrain") || this.name.equals("testeasydurability")
                 ? BalanceProfile.isEasy() || BalanceProfile.isCombatEasy() : BalanceProfile.isEasy())
                 && sender instanceof EntityPlayer player
                 && !player.capabilities.isCreativeMode;
     }
 
     @Override public void processCommand(ICommandSender sender, String[] args) throws CommandException {
+        if (!NightmareMode.enableDevTools) throw new CommandException("Tester commands require a dev environment.");
         if (!this.canCommandSenderUseCommand(sender)) throw new CommandException("Requires the corresponding Easy combat or Low progression setting in survival.");
         if (args.length != 0) throw new WrongUsageException(this.getCommandUsage(sender));
         String key;

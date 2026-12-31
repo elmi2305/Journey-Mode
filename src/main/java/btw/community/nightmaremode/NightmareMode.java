@@ -60,6 +60,7 @@ public class NightmareMode extends BTWAddon {
     public static boolean enableLightingFix = true;
     public static volatile double MSPT = 0.0;
     public static boolean showBetaOverlay = true;
+    public static boolean enableDevTools = net.fabricmc.loader.api.FabricLoader.getInstance().isDevelopmentEnvironment();
     public static String betaEnvironmentLine = "Open Beta";
     public static String betaBuildLine = "Build v1.000";
     public static String betaBuildLineDifficulty = BalanceProfile.journeyName(BalanceProfile.active());
@@ -147,7 +148,7 @@ public class NightmareMode extends BTWAddon {
     }
 
     public static void saveDevConfigProperty(String propertyName, boolean value) {
-        if (!showBetaOverlay) return;
+        if (!enableDevTools) return;
         NightmareMode addon = getInstance();
         if (addon.addonConfig != null) {
             addon.modifyConfigProperty(propertyName, value, addon.addonConfig, false);
@@ -185,6 +186,18 @@ public class NightmareMode extends BTWAddon {
     @Override
     public void postInitialize() {
         super.postInitialize();
+        if (Boolean.getBoolean("jm.exportSkillLayouts")) {
+            boolean ok = com.itlesports.nightmaremode.skill.layout.SkillLayoutExporter.runDefault();
+            System.out.flush();
+            System.err.flush();
+            System.exit(ok ? 0 : 1);
+        }
+        if (Boolean.getBoolean("jm.verifyAchievements")) {
+            boolean ok = com.itlesports.nightmaremode.achievements.AchievementLayoutAudit.runDefault();
+            System.out.flush();
+            System.err.flush();
+            System.exit(ok ? 0 : 1);
+        }
     }
 
     public static int getCurrentStackSize(World world) {
@@ -257,17 +270,15 @@ public class NightmareMode extends BTWAddon {
         AddonHandler.registerCommand(new NightCommand(), false);
         AddonHandler.registerCommand(new RevertEventTimeCommand(), false);
         AddonHandler.registerCommand(new WarpCommand(), false);
-        for (String name : com.itlesports.nightmaremode.util.command.TestEasyBalanceCommand.NAMES) {
-            AddonHandler.registerCommand(new com.itlesports.nightmaremode.util.command.TestEasyBalanceCommand(name), false);
-        }
-        if (showBetaOverlay) {
+        if (enableDevTools) {
+            for (String name : com.itlesports.nightmaremode.util.command.TestEasyBalanceCommand.NAMES) {
+                AddonHandler.registerCommand(new com.itlesports.nightmaremode.util.command.TestEasyBalanceCommand(name), false);
+            }
             AddonHandler.registerCommand(new com.itlesports.nightmaremode.util.command.TestJourneySettingsCommand(true), false);
             AddonHandler.registerCommand(new com.itlesports.nightmaremode.util.command.TestJourneySettingsCommand(false), false);
             for (String name : TestToolsCommand.NAMES) {
                 AddonHandler.registerCommand(new TestToolsCommand(name), false);
             }
-        }
-        if (devMode || showBetaOverlay) {
             AddonHandler.registerCommand(new WitherStructureCommand(), false);
             AddonHandler.registerCommand(new ToggleSandboxCommand(), false);
         }
@@ -1067,10 +1078,6 @@ public class NightmareMode extends BTWAddon {
     @Override
     public void registerConfigProperties(AddonConfig config) {
         super.registerConfigProperties(config);
-        config.registerBoolean("TestEasyPollution", false);
-        config.registerBoolean("TestEasyHungerDrain", false);
-        config.registerBoolean("TestEasyOreQuantities", false);
-        config.registerBoolean("TestEasyDurability", false);
         config.registerBoolean("NmMinecraftDayTimer", true);
         config.registerBoolean("NmTimer", true);
         config.registerBoolean("BloodmoonColors", true);
@@ -1100,10 +1107,14 @@ public class NightmareMode extends BTWAddon {
         config.registerInt("GriefLoggingLevel", 1, "First two bits decide logging level", "1 = only log Chests.", "2 = only log Container tile entities", "3 = log ALL tile entity destruction", "Add 4 to any of those values = whether to log items being taken out of chests", "Add 8 to any of those values = whether to log items being destroyed indirectly (not by players mining them)");
         config.registerBoolean("RenderFancyClouds", false, "Enables computationally expensive but cool-looking experimental cloud rendering for the overworld!", "Only use if you have a powerful graphics card.");
         config.registerBoolean("RenderVignette", true, "Enables custom NM Vignette around the screen borders. It gets particularly intense around the edges of the screen or in stressful scenarios, such as caving, Blood Moons, taking damage and similar", "Recommended to keep this enabled");
-        if (showBetaOverlay) {
-            config.registerBoolean("DevMode", false, "Dev testing only (ignored when showBetaOverlay is false).");
-            config.registerBoolean("DisablePlayerFatigue", false, "Dev testing only (ignored when showBetaOverlay is false).");
-            config.registerBoolean("SandboxCreative", true, "Dev testing only (ignored when showBetaOverlay is false). Set false to disable sandbox creative restrictions (/togglesandbox).");
+        if (enableDevTools) {
+            config.registerBoolean("DevMode", false, "Dev testing only (ignored outside a dev environment).");
+            config.registerBoolean("DisablePlayerFatigue", false, "Dev testing only (ignored outside a dev environment).");
+            config.registerBoolean("SandboxCreative", true, "Dev testing only (ignored outside a dev environment). Set false to disable sandbox creative restrictions (/togglesandbox).");
+            config.registerBoolean("TestEasyPollution", false, "Dev testing only (ignored outside a dev environment).");
+            config.registerBoolean("TestEasyHungerDrain", false, "Dev testing only (ignored outside a dev environment).");
+            config.registerBoolean("TestEasyOreQuantities", false, "Dev testing only (ignored outside a dev environment).");
+            config.registerBoolean("TestEasyDurability", false, "Dev testing only (ignored outside a dev environment).");
         }
         getInstance().addonConfig = config;
     }
@@ -1111,19 +1122,23 @@ public class NightmareMode extends BTWAddon {
     @Override
     public void handleConfigProperties(AddonConfig config) {
         super.handleConfigProperties(config);
-        if (showBetaOverlay) {
+        if (enableDevTools) {
             devMode = config.getBoolean("DevMode");
             disableFatigue = config.getBoolean("DisablePlayerFatigue");
             lockDownCreative = config.getBoolean("SandboxCreative");
+            testEasyPollution = config.getBoolean("TestEasyPollution");
+            testEasyHungerDrain = config.getBoolean("TestEasyHungerDrain");
+            testEasyOreQuantities = config.getBoolean("TestEasyOreQuantities");
+            testEasyDurability = config.getBoolean("TestEasyDurability");
         } else {
             devMode = false;
             disableFatigue = false;
             lockDownCreative = true;
+            testEasyPollution = false;
+            testEasyHungerDrain = false;
+            testEasyOreQuantities = false;
+            testEasyDurability = false;
         }
-        testEasyPollution = config.getBoolean("TestEasyPollution");
-        testEasyHungerDrain = config.getBoolean("TestEasyHungerDrain");
-        testEasyOreQuantities = config.getBoolean("TestEasyOreQuantities");
-        testEasyDurability = config.getBoolean("TestEasyDurability");
 
         shouldShowDateTimer = config.getBoolean("NmMinecraftDayTimer");
         shouldShowRealTimer = config.getBoolean("NmTimer");

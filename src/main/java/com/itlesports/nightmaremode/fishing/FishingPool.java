@@ -120,7 +120,7 @@ public final class FishingPool {
                     && hook.worldObj.rand.nextFloat() < (baited ? 0.65F : 0.80F)) return spec(baited ? NMItems.lavafish : NMItems.obsidianShard);
             return spec(weighted(baited ? BAITED_NETHER_CATCHES : NETHER_CATCHES).item);
         }
-        if (!initial && depth > 0 && habitat.biome.contains("ocean") && depth >= habitat.maxDepth * 0.94F
+        if (!initial && depth > 0 && "ocean".equals(habitat.biomeKey) && depth >= habitat.maxDepth * 0.94F
                 && hook.worldObj.rand.nextFloat() < 0.008F) return spec(NMItems.pearl);
         float bonus = SkillHandler.getPlayerData(hook.angler).rareFishChanceBonus
                 + 0.025F * ArmorSetHelper.getAnglerPieceCount(hook.angler)
@@ -161,14 +161,7 @@ public final class FishingPool {
     }
 
     private String biomeKey() {
-        String name = habitat.biome;
-        if (name.contains("ocean")) return "ocean";
-        if (name.contains("beach")) return "beach";
-        if (name.contains("swamp")) return "swamp";
-        if (name.contains("jungle")) return "jungle";
-        if (name.contains("taiga") || name.contains("ice") || name.contains("frozen")) return "cold";
-        if (name.contains("desert")) return "desert";
-        return "river";
+        return habitat.biomeKey;
     }
 
     private FishingCatch weighted(FishingCatch[] table) {
@@ -184,13 +177,14 @@ public final class FishingPool {
     }
 
     private FishingCatch[] biomeCatches() {
-        String name = hook.worldObj.getBiomeGenForCoords(x(), z()).biomeName.toLowerCase(Locale.ROOT);
-        if (name.contains("ocean") || name.contains("beach")) return OCEAN_CATCHES;
-        if (name.contains("swamp")) return SWAMP_CATCHES;
-        if (name.contains("jungle")) return JUNGLE_CATCHES;
-        if (name.contains("taiga") || name.contains("ice") || name.contains("frozen")) return COLD_CATCHES;
-        if (name.contains("desert")) return DESERT_CATCHES;
-        return RIVER_CATCHES;
+        return switch (habitat.biomeKey) {
+            case "ocean", "beach" -> OCEAN_CATCHES;
+            case "swamp" -> SWAMP_CATCHES;
+            case "jungle" -> JUNGLE_CATCHES;
+            case "cold" -> COLD_CATCHES;
+            case "desert" -> DESERT_CATCHES;
+            default -> RIVER_CATCHES;
+        };
     }
 
     public boolean has(String key) { return FishingRodUpgradeRecipe.hasUpgrade(hook.angler.getCurrentEquippedItem(), key); }

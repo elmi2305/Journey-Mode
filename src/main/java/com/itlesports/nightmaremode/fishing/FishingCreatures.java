@@ -21,7 +21,7 @@ public final class FishingCreatures {
         return List.of(
                 entry(NMItems.jellyfish, 18, 0.55F, 12, 0.4F, JELLYFISH, "ocean", "beach"),
                 entry(NMItems.babySquid, 18, 0.75F, 20, 0.45F, SQUID, "ocean", "river", "beach"),
-                entry(NMItems.blobfish, 25, 0.65F, 100, 0.65F, FISH, "ocean", "cold"),
+                entry(NMItems.blobfish, 25, 0.65F, 100, 0.65F, FISH, "ocean"),
                 entry(NMItems.anglerfish, 24, 0.9F, 125, 1.4F, FISH, "ocean"),
                 entry(NMItems.oarfish, 40, 1.05F, 150, 1.8F, FISH, "ocean"),
                 entry(NMItems.electricEel, 26, 1.25F, 25, 1.3F, FISH, "swamp", "jungle"),

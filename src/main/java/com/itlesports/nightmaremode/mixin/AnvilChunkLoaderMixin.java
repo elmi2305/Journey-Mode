@@ -35,6 +35,7 @@ public class AnvilChunkLoaderMixin {
         if (chunk == null) {
             return;
         }
+        com.itlesports.nightmaremode.util.NMIdMigration.migrateChunkBlocks(chunk);
         ChunkAttributes attributes = ((ChunkAttributesAccess)chunk).nightmareMode$getChunkAttributes();
         if (!attributes.readFromNBT(
                 tag,

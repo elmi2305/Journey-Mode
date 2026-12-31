@@ -3,6 +3,7 @@ package com.itlesports.nightmaremode.achievements;
 import api.achievement.AchievementEvents;
 import api.achievement.AchievementHandler;
 import api.achievement.AchievementProvider;
+import api.achievement.AchievementTab;
 import api.world.WorldUtils;
 import btw.block.BTWBlocks;
 import btw.block.tileentity.beacon.BTWBeaconEffects;
@@ -10,7 +11,13 @@ import btw.item.BTWItems;
 import btw.item.items.ClubItem;
 import com.itlesports.nightmaremode.entity.variants.EntityBloodZombie;
 import com.itlesports.nightmaremode.entity.variants.EntityShadowZombie;
+import com.itlesports.nightmaremode.item.JourneyAlloys;
+import com.itlesports.nightmaremode.item.items.ItemLateGameMaterial;
+import com.itlesports.nightmaremode.item.items.ItemWaterVessel;
+import com.itlesports.nightmaremode.util.ArmorSetHelper;
+import com.itlesports.nightmaremode.util.NetherPostProgress;
 import com.itlesports.nightmaremode.util.NMUtils;
+import com.itlesports.nightmaremode.worldgen.OverworldTierHelper;
 import com.itlesports.nightmaremode.block.NMBlocks;
 import com.itlesports.nightmaremode.entity.*;
 import com.itlesports.nightmaremode.item.NMItems;
@@ -20,6 +27,7 @@ import java.util.*;
 import java.util.function.Predicate;
 
 import static btw.achievement.BTWAchievements.*;
+import static com.itlesports.nightmaremode.achievements.JourneyAchievementTabs.*;
 import static com.itlesports.nightmaremode.util.NMFields.POSTWITHER;
 import static com.itlesports.nightmaremode.util.NMFields.PREHARDMODE;
 
@@ -150,12 +158,13 @@ public class NMAchievements {
     public static final Achievement<ItemStack> IFHY_CISTERN =
             AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
                     .name(loc("journeyCistern"))
-                    .icon(Item.cauldron)
+                    .icon(new ItemStack(Item.cauldron))
                     .displayLocation(15, 1)
-                    .triggerCondition(stack -> stack.itemID == Item.cauldron.itemID)
+                    .triggerCondition(stack -> stack.itemID == Item.cauldron.itemID
+                            || stack.itemID == NMBlocks.cistern.blockID)
                     .parents(IFHY_NICKEL_INGOT)
                     .build()
-                    .registerAchievement(TAB_GETTING_STARTED);
+                    .registerAchievement(TAB_IRON_AGE);
 
 
     public static final Achievement<ItemStack> CRAFT_BANDAGE =
@@ -347,10 +356,10 @@ public class NMAchievements {
                     .name(loc("bloodMoon"))
                     .icon(NMItems.ACHIEVEMENT_SPECIAL_BLOODMOON)
                     .displayLocation(11, 6)
-                    .triggerCondition(started -> !started && NMUtils.getWorldProgress() > PREHARDMODE)
-                    .parents(HARDMODE)
+                    .triggerCondition(started -> !started)
+                    .parents(MORNING_SECOND_DAY)
                     .build()
-                    .registerAchievement(TAB_IRON_AGE);
+                    .registerAchievement(TAB_GETTING_STARTED);
     public static final Achievement<ItemStack> BLOOD_ORB =
             AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
                     .name(loc("bloodOrb"))
@@ -1134,7 +1143,7 @@ public class NMAchievements {
                     .name(loc("beaconSpider"))
                     .icon(BTWBlocks.spiderEyeBlock)
                     .displayLocation(12, 5)
-                    .triggerCondition(data -> data.effect() == BTWBeaconEffects.FIRE_RESIST_EFFECT && data.level() == 4)
+                    .triggerCondition(data -> data.effect() == BTWBeaconEffects.JUNGLE_SPIDER_REPELLENT && data.level() == 4)
                     .parents(CRAFTED_BEACON)
                     .build()
                     .registerAchievement(TAB_END_GAME);
@@ -1194,6 +1203,796 @@ public class NMAchievements {
                     .parents()
                     .build()
                     .registerAchievement(TAB_EXTRAS);
+
+    // =====================================================================
+    // JOURNEY MODE PROGRESSION ACHIEVEMENTS (laid out in JourneyAchievementLayout)
+    // =====================================================================
+
+    private static boolean anyItemID(ItemStack stack, int... ids) {
+        if (stack == null) return false;
+        for (int id : ids) if (stack.itemID == id) return true;
+        return false;
+    }
+
+    private static boolean isJourneyFish(ItemStack stack) {
+        return anyItemID(stack,
+                NMItems.mackerel.itemID, NMItems.swordfish.itemID,
+                NMItems.bass.itemID, NMItems.trout.itemID, NMItems.carp.itemID, NMItems.goldenCarp.itemID,
+                NMItems.mudfish.itemID, NMItems.catfish.itemID, NMItems.alligatorGar.itemID,
+                NMItems.piranha.itemID, NMItems.arapaima.itemID,
+                NMItems.salmon.itemID, NMItems.perch.itemID, NMItems.frostfish.itemID,
+                NMItems.sandfish.itemID, NMItems.tilapia.itemID, NMItems.duneKoi.itemID,
+                NMItems.lavafish.itemID);
+    }
+
+    private static boolean isLateMat(ItemStack stack, int meta) {
+        return stack != null && stack.itemID == NMItems.lateGameMaterial.itemID && stack.getItemDamage() == meta;
+    }
+
+    private static boolean isInOverworldRegion(EntityPlayer p, OverworldTierHelper.Region region) {
+        return p != null && p.worldObj != null && p.dimension == 0
+                && p.worldObj.getTotalWorldTime() % 20 == 0
+                && OverworldTierHelper.getRegion(p.worldObj, p.posX, p.posZ) == region;
+    }
+
+    // --- Tab 0: Getting Started ---
+    public static final Achievement<ItemStack> JM_CLEAN_WATER =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmCleanWater")).icon(NMItems.clayCup).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack != null && stack.getItemDamage() == 0
+                            && (stack.itemID == NMItems.woodCup.itemID || stack.itemID == NMItems.clayCup.itemID))
+                    .build().registerAchievement(TAB_GETTING_STARTED);
+
+    public static final Achievement<ItemStack> JM_RAIN_BARREL =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmRainBarrel")).icon(NMBlocks.stoneRainBarrel).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMBlocks.stoneRainBarrel.blockID)
+                    .build().registerAchievement(TAB_GETTING_STARTED);
+
+    public static final Achievement<EntityPlayer> JM_WOOL_LINED_LEATHER =
+            AchievementProvider.getBuilder(NMAchievementEvents.MiscPlayerEvent.class)
+                    .name(loc("jmWoolLined")).icon(NMItems.linedChestplate).displayLocation(0, 0)
+                    .triggerCondition(p -> p.worldObj.getTotalWorldTime() % 20 == 0
+                            && wearingSet(p, NMItems.linedHelmet, NMItems.linedChestplate,
+                            NMItems.linedLeggings, NMItems.linedBoots))
+                    .build().registerAchievement(TAB_GETTING_STARTED);
+
+    public static final Achievement<ItemStack> JM_FIRST_FISH =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmFirstFish")).icon(NMItems.mackerel).displayLocation(0, 0)
+                    .triggerCondition(NMAchievements::isJourneyFish)
+                    .build().registerAchievement(TAB_GETTING_STARTED);
+
+    public static final Achievement<ItemStack> JM_HAMMER_ANVIL =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmHammerAnvil")).icon(NMBlocks.stoneAnvil).displayLocation(0, 0)
+                    .triggerCondition(stack -> anyItemID(stack, NMBlocks.stoneAnvil.blockID,
+                            NMBlocks.netherrackAnvil.blockID, NMBlocks.lithiumAnvil.blockID, NMBlocks.ironAnvil.blockID))
+                    .build().registerAchievement(TAB_GETTING_STARTED);
+
+    // --- Tab 1: Iron & Mechanization (all non-secret!) ---
+    public static final Achievement<ItemStack> JM_IRON_BOTTLE =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmIronBottle")).icon(NMItems.ironBottle).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMItems.ironBottle.itemID)
+                    .build().registerAchievement(TAB_IRON_AGE);
+
+    public static final Achievement<ItemStack> JM_KIT_STAND =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmKitStand")).icon(NMItems.armorStand).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMItems.armorStand.itemID)
+                    .build().registerAchievement(TAB_IRON_AGE);
+
+    public static final Achievement<ItemStack> JM_MECHANICAL_WRENCH =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmMechanicalWrench")).icon(NMItems.mechanicalWrench).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMItems.mechanicalWrench.itemID)
+                    .build().registerAchievement(TAB_IRON_AGE);
+
+    public static final Achievement<ItemStack> JM_SAFETY_CLUTCH =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmSafetyClutch")).icon(NMBlocks.safetyClutch).displayLocation(0, 0)
+                    .triggerCondition(stack -> anyItemID(stack, NMBlocks.safetyClutch.blockID, NMBlocks.safetyClutchTripped.blockID))
+                    .build().registerAchievement(TAB_IRON_AGE);
+
+    public static final Achievement<ItemStack> JM_SOLAR_DRYING_CABINET =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmSolarDrying")).icon(NMBlocks.solarCabinet).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMBlocks.solarCabinet.blockID)
+                    .build().registerAchievement(TAB_STATIONS);
+
+    // --- Tab 2: The Nether ---
+    public static final Achievement<ItemStack> JM_TUNGSTEN_INGOT =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmTungsten")).icon(NMItems.tungstenIngot).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMItems.tungstenIngot.itemID)
+                    .build().registerAchievement(TAB_NETHER);
+
+    public static final Achievement<EntityPlayer> JM_NETHER_POST_T1 =
+            AchievementProvider.getBuilder(NMAchievementEvents.MiscPlayerEvent.class)
+                    .name(loc("jmNetherPostT1")).icon(new ItemStack(NMBlocks.netherProgressionGems, 1, 0)).displayLocation(0, 0)
+                    .triggerCondition(p -> p.worldObj.getTotalWorldTime() % 20 == 0 && (NetherPostProgress.completedTiers(p) & 1) != 0)
+                    .build().setSpecial().registerAchievement(TAB_NETHER);
+
+    public static final Achievement<EntityPlayer> JM_NETHER_POST_T2 =
+            AchievementProvider.getBuilder(NMAchievementEvents.MiscPlayerEvent.class)
+                    .name(loc("jmNetherPostT2")).icon(new ItemStack(NMBlocks.netherProgressionGems, 1, 1)).displayLocation(0, 0)
+                    .triggerCondition(p -> p.worldObj.getTotalWorldTime() % 20 == 0 && (NetherPostProgress.completedTiers(p) & 2) != 0)
+                    .build().registerAchievement(TAB_NETHER);
+
+    public static final Achievement<EntityPlayer> JM_NETHER_POST_T3 =
+            AchievementProvider.getBuilder(NMAchievementEvents.MiscPlayerEvent.class)
+                    .name(loc("jmNetherPostT3")).icon(new ItemStack(NMBlocks.netherProgressionGems, 1, 2)).displayLocation(0, 0)
+                    .triggerCondition(p -> p.worldObj.getTotalWorldTime() % 20 == 0 && (NetherPostProgress.completedTiers(p) & 4) != 0)
+                    .build().setSpecial().registerAchievement(TAB_NETHER);
+
+    public static final Achievement<ItemStack> JM_TUNGSTEN_FORGE =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmTungstenForge")).icon(NMBlocks.tungstenForge).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMBlocks.tungstenForge.blockID)
+                    .build().registerAchievement(TAB_NETHER);
+
+    public static final Achievement<ItemStack> JM_NETHER_CROPS =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmNetherCrops")).icon(NMItems.cinderGrain).displayLocation(0, 0)
+                    .triggerCondition(stack -> anyItemID(stack, NMItems.cinderStalkSeeds.itemID, NMItems.cinderGrain.itemID,
+                            NMItems.soulBulbSeeds.itemID, NMItems.soulPetals.itemID))
+                    .build().registerAchievement(TAB_NETHER);
+
+    public static final Achievement<ItemStack> JM_BREW_POWDER =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmBrewPowder")).icon(NMItems.brewPowder).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMItems.brewPowder.itemID)
+                    .build().setSpecial().registerAchievement(TAB_NETHER);
+
+    public static final Achievement<ItemStack> JM_DENSE_NETHERRACK_CORE =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmDenseCore")).icon(NMItems.denseNetherrackCore).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMItems.denseNetherrackCore.itemID)
+                    .build().registerAchievement(TAB_NETHER);
+
+    public static final Achievement<ItemStack> JM_CORESTEEL_INGOT =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmCoresteel")).icon(NMItems.coresteelIngot).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMItems.coresteelIngot.itemID)
+                    .build().registerAchievement(TAB_NETHER);
+
+    public static final Achievement<ItemStack> JM_NETHER_GEMS =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmNetherGems")).icon(new ItemStack(NMBlocks.netherProgressionGems, 1, 1)).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMBlocks.netherProgressionGems.blockID)
+                    .build().registerAchievement(TAB_NETHER);
+
+    // --- Tab 3: Chemistry & Industry ---
+    public static final Achievement<ItemStack> JM_HYDROCHLORIC_ACID =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmHydrochloricAcid")).icon(NMItems.hydrochloricAcid).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMItems.hydrochloricAcid.itemID)
+                    .build().registerAchievement(TAB_CHEMISTRY);
+
+    public static final Achievement<ItemStack> JM_PLATINUM_CATALYST =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmPlatinumCatalyst")).icon(NMItems.platinumCatalyst).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMItems.platinumCatalyst.itemID)
+                    .build().setSpecial().registerAchievement(TAB_CHEMISTRY);
+
+    public static final Achievement<ItemStack> JM_BREWING_INTERFACE =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmBrewingInterface")).icon(NMBlocks.brewingInterface).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMBlocks.brewingInterface.blockID)
+                    .build().registerAchievement(TAB_CHEMISTRY);
+
+    public static final Achievement<ItemStack> JM_ALCHEMICAL_COLUMN =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmAlchemicalColumn")).icon(NMBlocks.alchemicalColumn).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMBlocks.alchemicalColumn.blockID)
+                    .build().setSpecial().registerAchievement(TAB_CHEMISTRY);
+
+    public static final Achievement<ItemStack> JM_EXPEDITION_INFUSION =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmExpeditionInfusion")).icon(NMItems.steelBottle).displayLocation(0, 0)
+                    .triggerCondition(stack -> (stack.itemID == NMItems.steelBottle.itemID
+                            || stack.itemID == NMItems.phaseSteelBottle.itemID) && ItemWaterVessel.isInfused(stack))
+                    .build().registerAchievement(TAB_CHEMISTRY);
+
+    public static final Achievement<ItemStack> JM_COBALT_INGOT =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmCobalt")).icon(NMItems.cobaltIngot).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMItems.cobaltIngot.itemID)
+                    .build().registerAchievement(TAB_CHEMISTRY);
+
+    public static final Achievement<ItemStack> JM_DEEP_CORE_EXTRACTOR =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmDeepCoreExtractor")).icon(NMBlocks.deepCoreExtractor).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMBlocks.deepCoreExtractor.blockID)
+                    .build().registerAchievement(TAB_CHEMISTRY);
+
+    public static final Achievement<ItemStack> JM_GRAPHITE =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmGraphite")).icon(NMItems.graphite).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMItems.graphite.itemID)
+                    .build().registerAchievement(TAB_CHEMISTRY);
+
+    public static final Achievement<ItemStack> JM_SIGNAL_ALLOY =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmSignalAlloy")).icon(NMItems.signalAlloyIngot).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMItems.signalAlloyIngot.itemID)
+                    .build().registerAchievement(TAB_CHEMISTRY);
+
+    public static final Achievement<ItemStack> JM_CHEMISTRY_CRYSTALS =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmChemistryCrystals")).icon(NMItems.acidCrystal).displayLocation(0, 0)
+                    .triggerCondition(stack -> anyItemID(stack, NMItems.nitrogenCrystal.itemID,
+                            NMItems.potassiumCrystal.itemID, NMItems.acidCrystal.itemID, NMItems.porosityAggregate.itemID))
+                    .build().registerAchievement(TAB_CHEMISTRY);
+
+    public static final Achievement<ItemStack> JM_TERRAIN_EXTRACTOR =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmTerrainExtractor")).icon(NMBlocks.terrainExtractor).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMBlocks.terrainExtractor.blockID)
+                    .build().registerAchievement(TAB_CHEMISTRY);
+
+    public static final Achievement<ItemStack> JM_SAP_TAPPING =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmSapTapping")).icon(NMItems.amberResin).displayLocation(0, 0)
+                    .triggerCondition(stack -> anyItemID(stack, NMItems.paleSap.itemID,
+                            NMItems.amberResin.itemID, NMItems.frostGum.itemID))
+                    .build().registerAchievement(TAB_CHEMISTRY);
+
+    public static final Achievement<ItemStack> JM_MINER_DRILL_T1 =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmMinerDrillT1")).icon(NMBlocks.minerDrill).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMBlocks.minerDrill.blockID)
+                    .build().registerAchievement(TAB_CHEMISTRY);
+
+    public static final Achievement<ItemStack> JM_MINER_DRILL_T2 =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmMinerDrillT2")).icon(NMBlocks.minerDrillTier2).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMBlocks.minerDrillTier2.blockID)
+                    .build().registerAchievement(TAB_CHEMISTRY);
+
+    public static final Achievement<ItemStack> JM_MINER_DRILL_T3 =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmMinerDrillT3")).icon(NMBlocks.minerDrillTier3).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMBlocks.minerDrillTier3.blockID)
+                    .build().registerAchievement(TAB_CHEMISTRY);
+
+    public static final Achievement<ItemStack> JM_MINER_DRILL_T4 =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmMinerDrillT4")).icon(NMBlocks.minerDrillTier4).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMBlocks.minerDrillTier4.blockID)
+                    .build().setSpecial().registerAchievement(TAB_CHEMISTRY);
+
+    public static final Achievement<ItemStack> JM_EXPEDITION_AIR_PUMP =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmAirPump")).icon(NMBlocks.expeditionAirPump).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMBlocks.expeditionAirPump.blockID)
+                    .build().registerAchievement(TAB_CHEMISTRY);
+
+    public static final Achievement<ItemStack> JM_REINFORCED_GEARBOX =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmReinforcedGearbox")).icon(NMBlocks.reinforcedGearBox).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMBlocks.reinforcedGearBox.blockID)
+                    .build().registerAchievement(TAB_STATIONS);
+
+    // --- Tab 4: Villages, Automation & Steel ---
+    public static final Achievement<ItemStack> JM_PLATINUM_INGOT =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmPlatinum")).icon(NMItems.platinumIngot).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMItems.platinumIngot.itemID)
+                    .build().registerAchievement(TAB_AUTOMATION);
+
+    public static final Achievement<ItemStack> JM_BLOOD_CONDENSER =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmBloodCondenser")).icon(NMBlocks.bloodCondenser).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMBlocks.bloodCondenser.blockID)
+                    .build().registerAchievement(TAB_STATIONS);
+
+    public static final Achievement<ItemStack> JM_DARK_INGOT =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmDarkIngot")).icon(NMItems.darkIngot).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMItems.darkIngot.itemID)
+                    .build().registerAchievement(TAB_AUTOMATION);
+
+    public static final Achievement<ItemStack> JM_VOLCANIC_CALDERA =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmVulcanite")).icon(NMItems.vulcaniteIngot).displayLocation(0, 0)
+                    .triggerCondition(stack -> anyItemID(stack, NMItems.rawVulcanite.itemID, NMItems.vulcaniteIngot.itemID))
+                    .build().registerAchievement(TAB_AUTOMATION);
+
+    public static final Achievement<ItemStack> JM_GLACIAL_FROSTPEAK =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmBorealite")).icon(NMItems.borealiteIngot).displayLocation(0, 0)
+                    .triggerCondition(stack -> anyItemID(stack, NMItems.rawBorealite.itemID, NMItems.borealiteIngot.itemID))
+                    .build().registerAchievement(TAB_AUTOMATION);
+
+    public static final Achievement<ItemStack> JM_TEMPERSTEEL =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmTempersteel")).icon(NMItems.tempersteelIngot).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMItems.tempersteelIngot.itemID)
+                    .build().setSpecial().registerAchievement(TAB_AUTOMATION);
+
+    // --- Tab 5: The Great Journey ---
+    public static final Achievement<ItemStack> JM_HIGH_SPEED_RAIL =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmHighSpeedRail")).icon(NMItems.highSpeedMinecart).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMItems.highSpeedMinecart.itemID)
+                    .build().registerAchievement(TAB_GREAT_JOURNEY);
+
+    public static final Achievement<EntityPlayer> JM_ENTER_DEADZONE =
+            AchievementProvider.getBuilder(NMAchievementEvents.MiscPlayerEvent.class)
+                    .name(loc("jmEnterDeadzone")).icon(Block.mycelium).displayLocation(0, 0)
+                    .triggerCondition(p -> isInOverworldRegion(p, OverworldTierHelper.Region.DEADZONE))
+                    .build().registerAchievement(TAB_GREAT_JOURNEY);
+
+    public static final Achievement<ItemStack> JM_GRAVITITE_ORE =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmGravitite")).icon(new ItemStack(NMItems.lateGameMaterial, 1, ItemLateGameMaterial.GRAVITITE_INGOT)).displayLocation(0, 0)
+                    .triggerCondition(stack -> isLateMat(stack, ItemLateGameMaterial.GRAVITITE_CHUNK)
+                            || isLateMat(stack, ItemLateGameMaterial.GRAVITITE_INGOT))
+                    .build().registerAchievement(TAB_GREAT_JOURNEY);
+
+    public static final Achievement<ItemStack> JM_DEADZONE_ALLOY =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmDeadzoneAlloy")).icon(NMItems.deadzoneAlloyIngot).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMItems.deadzoneAlloyIngot.itemID)
+                    .build().setSpecial().registerAchievement(TAB_NETHER);
+
+    public static final Achievement<EntityPlayer> JM_ENTER_CRUEL_DESERT =
+            AchievementProvider.getBuilder(NMAchievementEvents.MiscPlayerEvent.class)
+                    .name(loc("jmEnterCruelDesert")).icon(Block.sandStone).displayLocation(0, 0)
+                    .triggerCondition(p -> isInOverworldRegion(p, OverworldTierHelper.Region.CRUEL_DESERT))
+                    .build().registerAchievement(TAB_GREAT_JOURNEY);
+
+    public static final Achievement<ItemStack> JM_SOLAR_QUARTZ =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmSolarQuartz")).icon(new ItemStack(NMItems.lateGameMaterial, 1, ItemLateGameMaterial.SOLAR_QUARTZ_INGOT)).displayLocation(0, 0)
+                    .triggerCondition(stack -> isLateMat(stack, ItemLateGameMaterial.SOLAR_QUARTZ_CHUNK)
+                            || isLateMat(stack, ItemLateGameMaterial.SOLAR_QUARTZ_INGOT))
+                    .build().registerAchievement(TAB_GREAT_JOURNEY);
+
+    public static final Achievement<EntityPlayer> JM_ENTER_GREAT_VOID =
+            AchievementProvider.getBuilder(NMAchievementEvents.MiscPlayerEvent.class)
+                    .name(loc("jmEnterGreatVoid")).icon(Block.cobblestoneMossy).displayLocation(0, 0)
+                    .triggerCondition(p -> isInOverworldRegion(p, OverworldTierHelper.Region.GREAT_VOID))
+                    .build().registerAchievement(TAB_GREAT_JOURNEY);
+
+    public static final Achievement<ItemStack> JM_AETHER_CHUNK =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmAether")).icon(NMItems.aetherChunk).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMItems.aetherChunk.itemID)
+                    .build().registerAchievement(TAB_GREAT_JOURNEY);
+
+    public static final Achievement<EntityPlayer> JM_ENTER_LOST_OCEAN =
+            AchievementProvider.getBuilder(NMAchievementEvents.MiscPlayerEvent.class)
+                    .name(loc("jmEnterLostOcean")).icon(Block.blockLapis).displayLocation(0, 0)
+                    .triggerCondition(p -> isInOverworldRegion(p, OverworldTierHelper.Region.LOST_OCEAN))
+                    .build().registerAchievement(TAB_GREAT_JOURNEY);
+
+    public static final Achievement<ItemStack> JM_ABYSS_NODE =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmAbyss")).icon(new ItemStack(NMItems.lateGameMaterial, 1, ItemLateGameMaterial.ABYSS_INGOT)).displayLocation(0, 0)
+                    .triggerCondition(stack -> isLateMat(stack, ItemLateGameMaterial.ABYSS_CHUNK)
+                            || isLateMat(stack, ItemLateGameMaterial.ABYSS_INGOT))
+                    .build().registerAchievement(TAB_GREAT_JOURNEY);
+
+    public static final Achievement<ItemStack> JM_GIANT_SQUID =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmGiantSquid")).icon(NMItems.giantSquidMantle).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMItems.giantSquidMantle.itemID)
+                    .build().setSpecial().registerAchievement(TAB_GREAT_JOURNEY);
+
+    public static final Achievement<EntityPlayer> JM_ENTER_FROZEN_WASTES =
+            AchievementProvider.getBuilder(NMAchievementEvents.MiscPlayerEvent.class)
+                    .name(loc("jmEnterFrozenWastes")).icon(Block.ice).displayLocation(0, 0)
+                    .triggerCondition(p -> isInOverworldRegion(p, OverworldTierHelper.Region.FROZEN_WASTES))
+                    .build().registerAchievement(TAB_GREAT_JOURNEY);
+
+    public static final Achievement<ItemStack> JM_CRYOLITE =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmCryolite")).icon(new ItemStack(NMItems.lateGameMaterial, 1, ItemLateGameMaterial.CRYOLITE_INGOT)).displayLocation(0, 0)
+                    .triggerCondition(stack -> isLateMat(stack, ItemLateGameMaterial.CRYOLITE_CHUNK)
+                            || isLateMat(stack, ItemLateGameMaterial.CRYOLITE_INGOT))
+                    .build().registerAchievement(TAB_GREAT_JOURNEY);
+
+    public static final Achievement<EntityPlayer> JM_REACH_STRONGHOLD =
+            AchievementProvider.getBuilder(NMAchievementEvents.MiscPlayerEvent.class)
+                    .name(loc("jmReachStronghold")).icon(Block.stoneBrick).displayLocation(0, 0)
+                    .triggerCondition(p -> isInOverworldRegion(p, OverworldTierHelper.Region.BEYOND))
+                    .build().setSpecial().registerAchievement(TAB_GREAT_JOURNEY);
+
+    // --- Tab 6: Beyond the Dragon ---
+    public static final Achievement<EntityPlayer> JM_OUTER_END =
+            AchievementProvider.getBuilder(NMAchievementEvents.MiscPlayerEvent.class)
+                    .name(loc("jmOuterEnd")).icon(NMItems.paleRoot).displayLocation(0, 0)
+                    .triggerCondition(p -> p.dimension == 1 && p.worldObj.getTotalWorldTime() % 20 == 0
+                            && (p.posX * p.posX + p.posZ * p.posZ) >= 1000.0D * 1000.0D)
+                    .build().registerAchievement(TAB_END_GAME);
+
+    public static final Achievement<ItemStack> JM_ENDER_ASSEMBLER =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmEnderAssembler")).icon(NMBlocks.enderAssembler).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMBlocks.enderAssembler.blockID)
+                    .build().setSpecial().registerAchievement(TAB_END_GAME);
+
+    public static final Achievement<ItemStack> JM_SEALED_QUICKSILVER =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmSealedQuicksilver")).icon(NMItems.sealedQuicksilverIngot).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMItems.sealedQuicksilverIngot.itemID)
+                    .build().registerAchievement(TAB_END_GAME);
+
+    public static final Achievement<ItemStack> JM_ENDSTONE_CERAMIC =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmEndstoneCeramic")).icon(NMItems.endstoneIngot).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMItems.endstoneIngot.itemID)
+                    .build().registerAchievement(TAB_END_GAME);
+
+    public static final Achievement<ItemStack> JM_PHASE_STEEL =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmPhaseSteel")).icon(NMItems.phaseSteelIngot).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMItems.phaseSteelIngot.itemID)
+                    .build().setSpecial().registerAchievement(TAB_END_GAME);
+
+    public static final Achievement<AchievementEvents.None> JM_PHASE_PORTAL =
+            AchievementProvider.getBuilder(NMAchievementEvents.PhasePortalEvent.class)
+                    .name(loc("jmPhasePortal")).icon(NMItems.phaseCell).displayLocation(0, 0)
+                    .alwaysTrigger()
+                    .build().setSpecial().registerAchievement(TAB_END_GAME);
+
+    public static final Achievement<ItemStack> JM_ECLIPSE_CONDENSER =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmEclipseCondenser")).icon(NMBlocks.eclipseCondenser).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMBlocks.eclipseCondenser.blockID)
+                    .build().registerAchievement(TAB_STATIONS);
+
+    public static final Achievement<ItemStack> JM_BLOOD_BONE_ALTAR =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmBloodBoneAltar")).icon(NMBlocks.bloodBones).displayLocation(0, 0)
+                    .triggerCondition(stack -> stack.itemID == NMBlocks.bloodBones.blockID)
+                    .build().registerAchievement(TAB_END_GAME);
+
+    // --- Tab 7: Secrets & Feats ---
+    public static final Achievement<Integer> JM_GLASS_ANVIL_SHATTER =
+            AchievementProvider.getBuilder(NMAchievementEvents.GlassAnvilShatterEvent.class)
+                    .name(loc("jmGlassAnvilShatter")).icon(NMBlocks.glassAnvil).displayLocation(0, 0)
+                    .triggerCondition(count -> count >= 1)
+                    .build().setSecret().registerAchievement(TAB_EXTRAS);
+
+    // =====================================================================
+    // OVERHAUL: Parallel Ores, Nether, Chemistry, Fishing, Alloys, Armors, Stations
+    // =====================================================================
+
+    private static boolean wearingSet(EntityPlayer p, Item helm, Item chest, Item legs, Item boots) {
+        return p != null
+                && isIntactPiece(p.getCurrentItemOrArmor(4), helm)
+                && isIntactPiece(p.getCurrentItemOrArmor(3), chest)
+                && isIntactPiece(p.getCurrentItemOrArmor(2), legs)
+                && isIntactPiece(p.getCurrentItemOrArmor(1), boots);
+    }
+
+    private static boolean isIntactPiece(ItemStack stack, Item piece) {
+        return piece != null && stack != null && stack.itemID == piece.itemID && ArmorSetHelper.isIntact(stack);
+    }
+
+    private static boolean isExpeditionBrew(ItemStack stack, String kind) {
+        return stack != null && stack.itemID == Item.potion.itemID
+                && stack.hasTagCompound() && kind.equals(stack.getTagCompound().getString("nmExpeditionBrew"));
+    }
+
+    private static Achievement<ItemStack> itemAch(String name, ItemStack icon, int itemId, AchievementTab tab, boolean special) {
+        var b = AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                .name(loc(name)).icon(icon).displayLocation(0, 0)
+                .triggerCondition(stack -> stack.itemID == itemId)
+                .build();
+        if (special) b.setSpecial();
+        return b.registerAchievement(tab);
+    }
+
+    private static Achievement<ItemStack> itemAch(String name, Item item, AchievementTab tab) {
+        return itemAch(name, new ItemStack(item), item.itemID, tab, false);
+    }
+
+    private static Achievement<ItemStack> itemAch(String name, Item item, AchievementTab tab, boolean special) {
+        return itemAch(name, new ItemStack(item), item.itemID, tab, special);
+    }
+
+    private static Achievement<ItemStack> blockAch(String name, Block block, AchievementTab tab) {
+        return itemAch(name, new ItemStack(block), block.blockID, tab, false);
+    }
+
+    private static Achievement<ItemStack> blockAch(String name, Block block, AchievementTab tab, boolean special) {
+        return itemAch(name, new ItemStack(block), block.blockID, tab, special);
+    }
+
+    private static Achievement<EntityPlayer> armorAch(String name, Item icon, Predicate<EntityPlayer> check, AchievementTab tab, boolean special) {
+        var b = AchievementProvider.getBuilder(NMAchievementEvents.MiscPlayerEvent.class)
+                .name(loc(name)).icon(icon).displayLocation(0, 0)
+                .triggerCondition(p -> p.worldObj.getTotalWorldTime() % 20 == 0 && check.test(p))
+                .build();
+        if (special) b.setSpecial();
+        return b.registerAchievement(tab);
+    }
+
+    private static Achievement<String> compoundAch(String name, ItemStack icon, String compoundId, AchievementTab tab) {
+        return AchievementProvider.getBuilder(NMAchievementEvents.CisternCompoundEvent.class)
+                .name(loc(name)).icon(icon).displayLocation(0, 0)
+                .triggerCondition(compoundId::equals)
+                .build().registerAchievement(tab);
+    }
+
+    // --- Overworld Parallel Ores & Pre-Nether Gear ---
+    public static final Achievement<ItemStack> JM_CRYSTAL_SHARD =
+            itemAch("jmCrystalShard", NMItems.crystalPolishedShard, TAB_IRON_AGE);
+    public static final Achievement<ItemStack> JM_CRYSTAL_LENS =
+            itemAch("jmCrystalLens", NMItems.crystalLens, TAB_IRON_AGE);
+    public static final Achievement<ItemStack> JM_CRYSTAL_PRECISION_GEAR =
+            itemAch("jmCrystalGear", NMItems.crystalPrecisionGear, TAB_IRON_AGE);
+    public static final Achievement<EntityPlayer> JM_HEAT_RESISTANT_ARMOR =
+            armorAch("jmHeatResistantArmor", NMItems.heatResistantChestplate, ArmorSetHelper::isWearingCompleteHeatResistantSet, TAB_IRON_AGE, true);
+
+    // --- Early Nether & Post Milestones ---
+    public static final Achievement<ItemStack> JM_NETHER_SLUDGE =
+            itemAch("jmNetherSludge", BTWItems.netherSludge, TAB_NETHER);
+    public static final Achievement<ItemStack> JM_CINDER_STALK =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmCinderStalk")).icon(NMItems.cinderGrain).displayLocation(0, 0)
+                    .triggerCondition(stack -> anyItemID(stack, NMItems.cinderStalkSeeds.itemID, NMItems.cinderGrain.itemID))
+                    .build().registerAchievement(TAB_NETHER);
+    public static final Achievement<ItemStack> JM_SOUL_BULB =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmSoulBulb")).icon(NMItems.soulPetals).displayLocation(0, 0)
+                    .triggerCondition(stack -> anyItemID(stack, NMItems.soulBulbSeeds.itemID, NMItems.soulPetals.itemID))
+                    .build().registerAchievement(TAB_NETHER);
+    public static final Achievement<ItemStack> JM_DEADZONE_SHARD =
+            itemAch("jmDeadzoneShard", NMItems.deadzoneShard, TAB_NETHER);
+    public static final Achievement<ItemStack> JM_INVOCATION_SEAL =
+            itemAch("jmInvocationSeal", NMItems.invocationSeal, TAB_NETHER, true);
+    public static final Achievement<ItemStack> JM_END_ACCORD =
+            itemAch("jmEndAccord", NMItems.endAccord, TAB_NETHER, true);
+
+    // --- Chemistry Bases, Intermediates & Expedition Infusions ---
+    public static final Achievement<String> JM_POTION_BASE =
+            compoundAch("jmPotionBase", new ItemStack(Item.potion, 1, 0), "potion_base", TAB_CHEMISTRY);
+    public static final Achievement<String> JM_NIGHT_BASE =
+            compoundAch("jmNightBase", new ItemStack(Item.potion, 1, 8198), "night_base", TAB_CHEMISTRY);
+    public static final Achievement<String> JM_FIRE_BASE =
+            compoundAch("jmFireBase", new ItemStack(Item.potion, 1, 8195), "fire_base", TAB_CHEMISTRY);
+    public static final Achievement<String> JM_BITTER_BASE =
+            compoundAch("jmBitterBase", new ItemStack(Item.potion, 1, 8196), "bitter_base", TAB_CHEMISTRY);
+    public static final Achievement<String> JM_ETCHING_BATH =
+            compoundAch("jmEtchingBath", new ItemStack(NMItems.hydrochloricAcid), "etching_bath", TAB_CHEMISTRY);
+    public static final Achievement<String> JM_CARBON_SUSPENSION =
+            compoundAch("jmCarbonSuspension", new ItemStack(NMItems.graphite), "carbon_suspension", TAB_CHEMISTRY);
+
+    public static final Achievement<ItemStack> JM_BOTTLED_AMMONIA =
+            itemAch("jmBottledAmmonia", NMItems.bottledAmmonia, TAB_CHEMISTRY);
+    public static final Achievement<ItemStack> JM_ETCHED_PLATINUM =
+            itemAch("jmEtchedPlatinum", NMItems.etchedPlatinum, TAB_CHEMISTRY);
+    public static final Achievement<ItemStack> JM_CARBON_PLATE =
+            itemAch("jmCarbonPlate", NMItems.carbonPlate, TAB_CHEMISTRY);
+    public static final Achievement<ItemStack> JM_GRAPHITE_FIBER =
+            itemAch("jmGraphiteFiber", NMItems.graphiteFiber, TAB_CHEMISTRY);
+    public static final Achievement<ItemStack> JM_REFRACTORY_GRAPHITE =
+            blockAch("jmRefractoryGraphite", NMBlocks.refractoryGraphiteBricks, TAB_CHEMISTRY);
+
+    public static final Achievement<ItemStack> JM_MINERS_TONIC =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmMinersTonic")).icon(new ItemStack(Item.potion, 1, 8198)).displayLocation(0, 0)
+                    .triggerCondition(stack -> isExpeditionBrew(stack, "miner"))
+                    .build().registerAchievement(TAB_CHEMISTRY);
+    public static final Achievement<ItemStack> JM_FIREWALKERS_DRAFT =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmFirewalkersDraft")).icon(new ItemStack(Item.potion, 1, 8195)).displayLocation(0, 0)
+                    .triggerCondition(stack -> isExpeditionBrew(stack, "firewalker"))
+                    .build().registerAchievement(TAB_CHEMISTRY);
+    public static final Achievement<ItemStack> JM_HEAT_RELIEF_TONIC =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmHeatReliefTonic")).icon(new ItemStack(Item.potion, 1, 8195)).displayLocation(0, 0)
+                    .triggerCondition(stack -> isExpeditionBrew(stack, "rime"))
+                    .build().registerAchievement(TAB_CHEMISTRY);
+    public static final Achievement<ItemStack> JM_WAYFARERS_DRAUGHT =
+            AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
+                    .name(loc("jmWayfarersDraught")).icon(new ItemStack(Item.potion, 1, 8194)).displayLocation(0, 0)
+                    .triggerCondition(stack -> isExpeditionBrew(stack, "wayfarer"))
+                    .build().registerAchievement(TAB_CHEMISTRY);
+
+    // --- Fishing Tab ---
+    public static final Achievement<ItemStack> JM_NICKEL_ROD =
+            itemAch("jmNickelRod", NMItems.nickelFishingPole, TAB_FISHING);
+    public static final Achievement<ItemStack> JM_DIAMOND_ROD =
+            itemAch("jmDiamondRod", NMItems.diamondFishingPole, TAB_FISHING);
+    public static final Achievement<ItemStack> JM_STEEL_ROD =
+            itemAch("jmSteelRod", NMItems.steelFishingPole, TAB_FISHING, true);
+    public static final Achievement<ItemStack> JM_NETHER_ROD =
+            itemAch("jmNetherRod", NMItems.netherFishingRod, TAB_FISHING);
+    public static final Achievement<ItemStack> JM_TUNGSTEN_ROD =
+            itemAch("jmTungstenRod", NMItems.tungstenFishingRod, TAB_FISHING);
+
+    public static final Achievement<ItemStack> JM_FISH_BELL =
+            itemAch("jmFishBell", NMItems.fishingBellUpgrade, TAB_FISHING);
+    public static final Achievement<ItemStack> JM_FISH_LURE =
+            itemAch("jmFishLure", NMItems.fishingLureUpgrade, TAB_FISHING);
+    public static final Achievement<ItemStack> JM_FISH_AUTO_REEL =
+            itemAch("jmFishAutoReel", NMItems.fishingAutoReelUpgrade, TAB_FISHING);
+    public static final Achievement<ItemStack> JM_FISH_RARE_LURE =
+            itemAch("jmFishRareLure", NMItems.rareFishLureUpgrade, TAB_FISHING);
+    public static final Achievement<ItemStack> JM_FISH_TWIN_HOOK =
+            itemAch("jmFishTwinHook", NMItems.twinHookUpgrade, TAB_FISHING);
+    public static final Achievement<ItemStack> JM_FISH_DEPTH_WINCH =
+            itemAch("jmFishDepthWinch", NMItems.depthWinchUpgrade, TAB_FISHING);
+    public static final Achievement<ItemStack> JM_FISH_WIDE_HOOK =
+            itemAch("jmFishWideHook", NMItems.wideHookUpgrade, TAB_FISHING);
+    public static final Achievement<ItemStack> JM_FISH_SKIMMER =
+            itemAch("jmFishSkimmer", NMItems.fishingSkimmerUpgrade, TAB_FISHING);
+
+    public static final Achievement<ItemStack> JM_FISH_SWORDFISH =
+            itemAch("jmFishSwordfish", NMItems.swordfish, TAB_FISHING);
+    public static final Achievement<ItemStack> JM_FISH_GOLDEN_CARP =
+            itemAch("jmFishGoldenCarp", NMItems.goldenCarp, TAB_FISHING);
+    public static final Achievement<ItemStack> JM_FISH_ALLIGATOR_GAR =
+            itemAch("jmFishAlligatorGar", NMItems.alligatorGar, TAB_FISHING);
+    public static final Achievement<ItemStack> JM_FISH_ARAPAIMA =
+            itemAch("jmFishArapaima", NMItems.arapaima, TAB_FISHING);
+    public static final Achievement<ItemStack> JM_FISH_FROSTFISH =
+            itemAch("jmFishFrostfish", NMItems.frostfish, TAB_FISHING);
+    public static final Achievement<ItemStack> JM_FISH_DUNE_KOI =
+            itemAch("jmFishDuneKoi", NMItems.duneKoi, TAB_FISHING);
+    public static final Achievement<ItemStack> JM_FISH_LAVAFISH =
+            itemAch("jmFishLavafish", NMItems.lavafish, TAB_FISHING);
+
+    public static final Achievement<ItemStack> JM_FISH_JELLYFISH =
+            itemAch("jmFishJellyfish", NMItems.jellyfish, TAB_FISHING);
+    public static final Achievement<ItemStack> JM_FISH_PUFFERFISH =
+            itemAch("jmFishPufferfish", NMItems.pufferfish, TAB_FISHING);
+    public static final Achievement<ItemStack> JM_FISH_BABY_SQUID =
+            itemAch("jmFishBabySquid", NMItems.babySquid, TAB_FISHING);
+    public static final Achievement<ItemStack> JM_FISH_ELECTRIC_EEL =
+            itemAch("jmFishElectricEel", NMItems.electricEel, TAB_FISHING);
+    public static final Achievement<ItemStack> JM_FISH_STONEFISH =
+            itemAch("jmFishStonefish", NMItems.stonefish, TAB_FISHING);
+    public static final Achievement<ItemStack> JM_FISH_LIONFISH =
+            itemAch("jmFishLionfish", NMItems.lionfish, TAB_FISHING);
+    public static final Achievement<ItemStack> JM_FISH_SUNFISH =
+            itemAch("jmFishSunfish", NMItems.sunfish, TAB_FISHING);
+    public static final Achievement<ItemStack> JM_FISH_BLOBFISH =
+            itemAch("jmFishBlobfish", NMItems.blobfish, TAB_FISHING);
+    public static final Achievement<ItemStack> JM_FISH_ANGLERFISH =
+            itemAch("jmFishAnglerfish", NMItems.anglerfish, TAB_FISHING);
+    public static final Achievement<ItemStack> JM_FISH_OARFISH =
+            itemAch("jmFishOarfish", NMItems.oarfish, TAB_FISHING, true);
+    public static final Achievement<ItemStack> JM_FISH_PEARL =
+            itemAch("jmFishPearl", NMItems.pearl, TAB_FISHING, true);
+    public static final Achievement<EntityPlayer> JM_ARMOR_ANGLER =
+            armorAch("jmArmorAngler", NMItems.anglerChestplate, ArmorSetHelper::isWearingCompleteAnglerSet, TAB_FISHING, false);
+    public static final Achievement<ItemStack> JM_FISHING_ESSENCE =
+            itemAch("jmFishingEssence", NMItems.fishingEssence, TAB_FISHING, true);
+
+    // --- Alloys & Armory Tab ---
+    public static final Achievement<ItemStack> JM_INGOT_CARBON_IRON =
+            itemAch("jmIngotCarbonIron", NMItems.carbonIronIngot, TAB_ALLOYS);
+    public static final Achievement<ItemStack> JM_INGOT_REINFORCED_IRON =
+            itemAch("jmIngotReinforcedIron", NMItems.reinforcedIronIngot, TAB_ALLOYS);
+    public static final Achievement<ItemStack> JM_INGOT_QUARTZGLASS =
+            itemAch("jmIngotQuartzglass", NMItems.quartzglassIngot, TAB_ALLOYS);
+    public static final Achievement<ItemStack> JM_INGOT_VERDANT =
+            itemAch("jmIngotVerdant", NMItems.verdantIngot, TAB_ALLOYS);
+    public static final Achievement<ItemStack> JM_INGOT_BLACKGLASS =
+            itemAch("jmIngotBlackglass", NMItems.blackglassIngot, TAB_ALLOYS);
+    public static final Achievement<ItemStack> JM_INGOT_AZURE =
+            itemAch("jmIngotAzure", NMItems.azureCeramicIngot, TAB_ALLOYS);
+    public static final Achievement<ItemStack> JM_INGOT_PRISMATIC =
+            itemAch("jmIngotPrismatic", NMItems.prismaticIngot, TAB_ALLOYS);
+
+    public static final Achievement<EntityPlayer> JM_ARMOR_CARBON_IRON =
+            armorAch("jmArmorCarbonIron", NMItems.carbonIronChestplate, p -> wearingSet(p, NMItems.carbonIronHelmet, NMItems.carbonIronChestplate, NMItems.carbonIronLeggings, NMItems.carbonIronBoots), TAB_ALLOYS, false);
+    public static final Achievement<EntityPlayer> JM_ARMOR_REINFORCED_IRON =
+            armorAch("jmArmorReinforcedIron", NMItems.reinforcedIronChestplate, p -> wearingSet(p, NMItems.reinforcedIronHelmet, NMItems.reinforcedIronChestplate, NMItems.reinforcedIronLeggings, NMItems.reinforcedIronBoots), TAB_ALLOYS, false);
+    public static final Achievement<EntityPlayer> JM_ARMOR_NICKEL =
+            armorAch("jmArmorNickel", JourneyAlloys.NICKEL.chestplate(), JourneyAlloys.NICKEL::wornBy, TAB_ALLOYS, false);
+    public static final Achievement<EntityPlayer> JM_ARMOR_GLASS =
+            armorAch("jmArmorGlass", NMItems.glassChestplate, ArmorSetHelper::isWearingCompleteGlassSet, TAB_ALLOYS, false);
+    public static final Achievement<EntityPlayer> JM_ARMOR_QUARTZGLASS =
+            armorAch("jmArmorQuartzglass", NMItems.quartzglassChestplate, ArmorSetHelper::isWearingCompleteQuartzglassSet, TAB_ALLOYS, false);
+    public static final Achievement<EntityPlayer> JM_ARMOR_VERDANT =
+            armorAch("jmArmorVerdant", NMItems.verdantChestplate, ArmorSetHelper::isWearingCompleteVerdantSet, TAB_ALLOYS, false);
+    public static final Achievement<EntityPlayer> JM_ARMOR_COBALT =
+            armorAch("jmArmorCobalt", JourneyAlloys.COBALT.chestplate(), JourneyAlloys.COBALT::wornBy, TAB_ALLOYS, false);
+    public static final Achievement<EntityPlayer> JM_ARMOR_GRAPHITE =
+            armorAch("jmArmorGraphite", JourneyAlloys.GRAPHITE.chestplate(), JourneyAlloys.GRAPHITE::wornBy, TAB_ALLOYS, false);
+    public static final Achievement<EntityPlayer> JM_ARMOR_SIGNAL =
+            armorAch("jmArmorSignal", NMItems.signalChestplate, ArmorSetHelper::isWearingCompleteSignalSet, TAB_ALLOYS, false);
+    public static final Achievement<EntityPlayer> JM_ARMOR_AZURE =
+            armorAch("jmArmorAzure", NMItems.azureChestplate, ArmorSetHelper::isWearingCompleteAzureSet, TAB_ALLOYS, false);
+    public static final Achievement<EntityPlayer> JM_ARMOR_PRISMATIC =
+            armorAch("jmArmorPrismatic", NMItems.prismaticChestplate, ArmorSetHelper::isWearingCompletePrismaticSet, TAB_ALLOYS, false);
+    public static final Achievement<EntityPlayer> JM_ARMOR_REFINED_PRISMA =
+            armorAch("jmArmorRefinedPrisma", NMItems.refinedPrismaChestplate, ArmorSetHelper::isWearingCompleteRefinedPrismaSet, TAB_ALLOYS, false);
+    public static final Achievement<EntityPlayer> JM_ARMOR_TUNGSTEN =
+            armorAch("jmArmorTungsten", NMItems.tungstenChestplate, ArmorSetHelper::isWearingCompleteTungstenSet, TAB_ALLOYS, false);
+    public static final Achievement<EntityPlayer> JM_ARMOR_BLACKGLASS =
+            armorAch("jmArmorBlackglass", NMItems.blackglassChestplate, ArmorSetHelper::isWearingCompleteBlackglassSet, TAB_ALLOYS, false);
+    public static final Achievement<EntityPlayer> JM_ARMOR_CORESTEEL =
+            armorAch("jmArmorCoresteel", NMItems.coresteelChestplate, ArmorSetHelper::isWearingCompleteCoresteelSet, TAB_ALLOYS, false);
+    public static final Achievement<EntityPlayer> JM_ARMOR_PLATINUM =
+            armorAch("jmArmorPlatinum", JourneyAlloys.PLATINUM.chestplate(), JourneyAlloys.PLATINUM::wornBy, TAB_ALLOYS, false);
+    public static final Achievement<EntityPlayer> JM_ARMOR_REFINED_DIAMOND =
+            armorAch("jmArmorRefinedDiamond", JourneyAlloys.REFINED_DIAMOND.chestplate(), JourneyAlloys.REFINED_DIAMOND::wornBy, TAB_ALLOYS, false);
+    public static final Achievement<EntityPlayer> JM_ARMOR_TEMPERSTEEL =
+            armorAch("jmArmorTempersteel", JourneyAlloys.TEMPERSTEEL.chestplate(), JourneyAlloys.TEMPERSTEEL::wornBy, TAB_ALLOYS, true);
+    public static final Achievement<EntityPlayer> JM_ARMOR_DARK =
+            armorAch("jmArmorDark", NMItems.darkChestplate, ArmorSetHelper::isWearingCompleteDarkSet, TAB_ALLOYS, true);
+    public static final Achievement<EntityPlayer> JM_ARMOR_DEADZONE =
+            armorAch("jmArmorDeadzone", NMItems.deadzoneChestplate, ArmorSetHelper::isWearingCompleteDeadzoneSet, TAB_ALLOYS, true);
+    public static final Achievement<EntityPlayer> JM_ARMOR_SUN =
+            armorAch("jmArmorSun", NMItems.sunChestplate, p -> ArmorSetHelper.isWearingCompleteSunSet(p)
+                    || wearingSet(p, NMItems.sunHelmet, NMItems.sunChestplate, NMItems.sunLeggings, NMItems.sunBoots), TAB_ALLOYS, false);
+    public static final Achievement<EntityPlayer> JM_ARMOR_GRAVITITE =
+            armorAch("jmArmorGravitite", JourneyAlloys.GRAVITITE.chestplate(), JourneyAlloys.GRAVITITE::wornBy, TAB_ALLOYS, false);
+    public static final Achievement<EntityPlayer> JM_ARMOR_SOLAR_QUARTZ =
+            armorAch("jmArmorSolarQuartz", JourneyAlloys.SOLAR_QUARTZ.chestplate(), JourneyAlloys.SOLAR_QUARTZ::wornBy, TAB_ALLOYS, false);
+    public static final Achievement<EntityPlayer> JM_ARMOR_ABYSS =
+            armorAch("jmArmorAbyss", JourneyAlloys.ABYSS.chestplate(), JourneyAlloys.ABYSS::wornBy, TAB_ALLOYS, false);
+    public static final Achievement<EntityPlayer> JM_ARMOR_CRYOLITE =
+            armorAch("jmArmorCryolite", JourneyAlloys.CRYOLITE.chestplate(), JourneyAlloys.CRYOLITE::wornBy, TAB_ALLOYS, false);
+    public static final Achievement<EntityPlayer> JM_ARMOR_AETHER =
+            armorAch("jmArmorAether", JourneyAlloys.AETHER.chestplate(), JourneyAlloys.AETHER::wornBy, TAB_ALLOYS, false);
+    public static final Achievement<EntityPlayer> JM_ARMOR_QUICKSILVER =
+            armorAch("jmArmorQuicksilver", NMItems.quicksilverChestplate, ArmorSetHelper::isWearingCompleteQuicksilverSet, TAB_ALLOYS, false);
+    public static final Achievement<EntityPlayer> JM_ARMOR_ANCHOR =
+            armorAch("jmArmorAnchor", NMItems.endstoneChest, ArmorSetHelper::isWearingCompleteAnchorSet, TAB_ALLOYS, false);
+    public static final Achievement<EntityPlayer> JM_ARMOR_PHASE_STEEL =
+            armorAch("jmArmorPhaseSteel", NMItems.enderChestplate, p -> wearingSet(p, NMItems.enderHelmet, NMItems.enderChestplate, NMItems.enderLeggings, NMItems.enderBoots), TAB_ALLOYS, true);
+
+    // --- Stations & Upgrades Tab ---
+    public static final Achievement<ItemStack> JM_CISTERN_PLATINUM = blockAch("jmCisternPlatinum", NMBlocks.platinumCistern, TAB_STATIONS);
+    public static final Achievement<ItemStack> JM_CISTERN_REFINED_DIAMOND = blockAch("jmCisternRefinedDiamond", NMBlocks.refinedDiamondCistern, TAB_STATIONS);
+    public static final Achievement<ItemStack> JM_CISTERN_BLOOD = blockAch("jmCisternBlood", NMBlocks.bloodCistern, TAB_STATIONS);
+    public static final Achievement<ItemStack> JM_CISTERN_STEEL = blockAch("jmCisternSteel", NMBlocks.steelCistern, TAB_STATIONS);
+    public static final Achievement<ItemStack> JM_CISTERN_PHASE_STEEL = blockAch("jmCisternPhaseSteel", NMBlocks.phaseSteelCistern, TAB_STATIONS, true);
+
+    public static final Achievement<ItemStack> JM_CAULDRON_CORESTEEL = blockAch("jmCauldronCoresteel", NMBlocks.coresteelCauldron, TAB_STATIONS);
+    public static final Achievement<ItemStack> JM_CAULDRON_SOULFORGED = blockAch("jmCauldronSoulforged", NMBlocks.soulforgedCauldron, TAB_STATIONS);
+    public static final Achievement<ItemStack> JM_CAULDRON_PHASE_STEEL = blockAch("jmCauldronPhaseSteel", NMBlocks.phaseSteelCauldron, TAB_STATIONS, true);
+
+    public static final Achievement<ItemStack> JM_CRUCIBLE_SOULFORGED = blockAch("jmCrucibleSoulforged", NMBlocks.soulforgedCrucible, TAB_STATIONS);
+    public static final Achievement<ItemStack> JM_CRUCIBLE_ENDER = blockAch("jmCrucibleEnder", NMBlocks.enderCrucible, TAB_STATIONS, true);
+
+    public static final Achievement<ItemStack> JM_FORGE_DEADZONE = blockAch("jmForgeDeadzone", NMBlocks.deadzoneForge, TAB_STATIONS);
+    public static final Achievement<ItemStack> JM_FORGE_ENDER = blockAch("jmForgeEnder", NMBlocks.enderForge, TAB_STATIONS, true);
+
+    public static final Achievement<ItemStack> JM_MILLSTONE_OBSIDIAN = blockAch("jmMillstoneObsidian", NMBlocks.obsidianMillstone, TAB_STATIONS);
+    public static final Achievement<ItemStack> JM_MILLSTONE_PLATINUM = blockAch("jmMillstonePlatinum", NMBlocks.platinumMillstone, TAB_STATIONS);
+    public static final Achievement<ItemStack> JM_MILLSTONE_PRISMATIC = blockAch("jmMillstonePrismatic", NMBlocks.refinedPrismaticMillstone, TAB_STATIONS);
+    public static final Achievement<ItemStack> JM_MILLSTONE_ENDER = blockAch("jmMillstoneEnder", NMBlocks.enderMillstone, TAB_STATIONS, true);
+
+    public static final Achievement<ItemStack> JM_SAW_PLATINUM = blockAch("jmSawPlatinum", NMBlocks.platinumSaw, TAB_STATIONS);
+    public static final Achievement<ItemStack> JM_SAW_DIAMOND = blockAch("jmSawDiamond", NMBlocks.diamondSaw, TAB_STATIONS);
+    public static final Achievement<ItemStack> JM_SAW_BLOOD = blockAch("jmSawBlood", NMBlocks.bloodSaw, TAB_STATIONS);
+    public static final Achievement<ItemStack> JM_SAW_STEEL = blockAch("jmSawSteel", NMBlocks.steelSaw, TAB_STATIONS);
+    public static final Achievement<ItemStack> JM_SAW_DEADZONE = blockAch("jmSawDeadzone", NMBlocks.deadzoneSaw, TAB_STATIONS);
+    public static final Achievement<ItemStack> JM_SAW_ENDER = blockAch("jmSawEnder", NMBlocks.enderSaw, TAB_STATIONS, true);
+
+    public static final Achievement<ItemStack> JM_ANVIL_NETHERRACK = blockAch("jmAnvilNetherrack", NMBlocks.netherrackAnvil, TAB_STATIONS);
+    public static final Achievement<ItemStack> JM_ANVIL_LITHIUM = blockAch("jmAnvilLithium", NMBlocks.lithiumAnvil, TAB_STATIONS);
+    public static final Achievement<ItemStack> JM_ANVIL_IRON = blockAch("jmAnvilIron", NMBlocks.ironAnvil, TAB_STATIONS);
+    public static final Achievement<ItemStack> JM_ANVIL_DIAMOND = blockAch("jmAnvilDiamond", NMBlocks.diamondAnvil, TAB_STATIONS);
+    public static final Achievement<ItemStack> JM_ANVIL_CORESTEEL = blockAch("jmAnvilCoresteel", NMBlocks.coresteelAnvil, TAB_STATIONS);
+    public static final Achievement<ItemStack> JM_ANVIL_PLATINUM = blockAch("jmAnvilPlatinum", NMBlocks.platinumAnvil, TAB_STATIONS);
+    public static final Achievement<ItemStack> JM_ANVIL_GLASS = blockAch("jmAnvilGlass", NMBlocks.glassAnvil, TAB_STATIONS);
+
+    public static final Achievement<ItemStack> JM_ANVIL_UPG_SIGNAL = itemAch("jmAnvilUpgSignal", NMItems.signalAnvilUpgrade, TAB_STATIONS);
+    public static final Achievement<ItemStack> JM_ANVIL_UPG_BLOOD = itemAch("jmAnvilUpgBlood", NMItems.bloodAnvilUpgrade, TAB_STATIONS);
+    public static final Achievement<ItemStack> JM_ANVIL_UPG_DEADZONE = itemAch("jmAnvilUpgDeadzone", NMItems.deadzoneAnvilUpgrade, TAB_STATIONS);
+    public static final Achievement<ItemStack> JM_ANVIL_UPG_PHASE = itemAch("jmAnvilUpgPhase", NMItems.phaseAnvilUpgrade, TAB_STATIONS, true);
+
+    public static final Achievement<ItemStack> JM_RAIN_BARREL_WOOD = blockAch("jmRainBarrelWood", NMBlocks.woodenRainBarrel, TAB_STATIONS);
+    public static final Achievement<ItemStack> JM_RAIN_BARREL_IRON = blockAch("jmRainBarrelIron", NMBlocks.ironRainBarrel, TAB_STATIONS);
+    public static final Achievement<ItemStack> JM_DIAMOND_SOLAR_CABINET = blockAch("jmDiamondSolarCabinet", NMBlocks.diamondSolarCabinet, TAB_STATIONS);
+
+    public static final Achievement<ItemStack> JM_BLOOD_CONDENSER_STEEL = blockAch("jmBloodCondenserSteel", NMBlocks.steelBloodCondenser, TAB_STATIONS);
+    public static final Achievement<ItemStack> JM_BLOOD_CONDENSER_DARK = blockAch("jmBloodCondenserDark", NMBlocks.darkBloodCondenser, TAB_STATIONS, true);
+    public static final Achievement<ItemStack> JM_ECLIPSE_CONDENSER_QUICKSILVER = blockAch("jmEclipseCondenserQuicksilver", NMBlocks.quicksilverEclipseCondenser, TAB_STATIONS);
+    public static final Achievement<ItemStack> JM_ECLIPSE_CONDENSER_PHASE = blockAch("jmEclipseCondenserPhase", NMBlocks.phaseEclipseCondenser, TAB_STATIONS, true);
 
 
 

@@ -609,19 +609,20 @@ public final class ChunkAttributeManager {
         if (name.contains("river")) {
             return new IntRange(45, 75);
         }
-        if (name.contains("swamp")) {
+        if (name.contains("swamp") || name.contains("bog")) {
             return new IntRange(38, 65);
         }
         if (name.contains("beach")) {
             return new IntRange(25, 45);
         }
-        if (name.contains("desert")) {
+        if (name.contains("desert") || name.contains("dry flats")) {
             return new IntRange(6, 12);
         }
         if (name.contains("jungle")) {
             return new IntRange(18, 32);
         }
-        if (name.contains("taiga") || name.contains("ice") || name.contains("frozen")) {
+        if (name.contains("taiga") || name.contains("ice") || name.contains("frozen")
+                || name.contains("snow") || name.contains("glacial")) {
             return new IntRange(12, 25);
         }
         return new IntRange(10, 20);

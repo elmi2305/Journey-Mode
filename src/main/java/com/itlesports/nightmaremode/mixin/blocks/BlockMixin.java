@@ -20,6 +20,8 @@ import com.itlesports.nightmaremode.util.StorageColor;
 import com.itlesports.nightmaremode.util.interfaces.IColoredChest;
 import com.itlesports.nightmaremode.util.interfaces.IDyeableStorage;
 import com.itlesports.nightmaremode.world.BalanceProfile;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
 import net.minecraft.src.*;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -37,6 +39,7 @@ public abstract class BlockMixin {
     @Shadow public static Block obsidian;
     @Shadow @Final public int blockID;
 
+    @Environment(EnvType.CLIENT)
     @Unique private Icon ifhyHardenedEndstoneIcon;
 
     @Shadow protected abstract void dropBlockAsItem_do(World world, int x, int y, int z, ItemStack stack);
@@ -201,6 +204,7 @@ public abstract class BlockMixin {
                 ? itemID : 0;
     }
 
+    @Environment(EnvType.CLIENT)
     @Inject(method = "registerIcons", at = @At("TAIL"))
     private void registerHardenedEndstoneTexture(IconRegister register, CallbackInfo ci) {
         if (this.blockID == Block.whiteStone.blockID) {
@@ -208,6 +212,7 @@ public abstract class BlockMixin {
         }
     }
 
+    @Environment(EnvType.CLIENT)
     @Inject(method = "getIcon", at = @At("HEAD"), cancellable = true)
     private void useHardenedEndstoneTexture(int side, int metadata, CallbackInfoReturnable<Icon> cir) {
         if (this.blockID == Block.whiteStone.blockID && metadata == 1 && this.ifhyHardenedEndstoneIcon != null) {

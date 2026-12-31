@@ -6,17 +6,20 @@ import com.itlesports.nightmaremode.skill.SkillHandler;
 import com.itlesports.nightmaremode.skill.SkillNet;
 import com.itlesports.nightmaremode.skill.SkillNode;
 import com.itlesports.nightmaremode.skill.SkillRegistry;
-import com.itlesports.nightmaremode.util.NMFields;
+import com.itlesports.nightmaremode.skill.item.SkillBookTier;
+import com.itlesports.nightmaremode.skill.layout.SkillBookSettings;
+import com.itlesports.nightmaremode.skill.layout.SkillBookTheme;
+import com.itlesports.nightmaremode.skill.layout.SkillCamera;
+import com.itlesports.nightmaremode.skill.layout.SkillLayout;
+import com.itlesports.nightmaremode.skill.layout.SkillLayoutEngine;
+import com.itlesports.nightmaremode.skill.layout.SkillLayoutMode;
 import com.itlesports.nightmaremode.util.JourneyJournals;
 import net.minecraft.src.Gui;
 import net.minecraft.src.GuiScreen;
 import net.minecraft.src.Minecraft;
-import net.minecraft.src.MathHelper;
 import net.minecraft.src.RenderHelper;
 import net.minecraft.src.RenderItem;
-import net.minecraft.src.ResourceLocation;
 import net.minecraft.src.ScaledResolution;
-import net.minecraft.src.Tessellator;
 import emi.shims.java.com.unascribed.retroemi.RetroEMI;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
@@ -26,27 +29,23 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
-public class GuiSkillTree extends GuiScreen {
-    private static final int GRID = 30;
-    private static final int PANE_WIDTH = 320;
-    private static final int PANE_HEIGHT = 220;
-    private static final int VIEW_WIDTH = 292;
-    private static final int VIEW_HEIGHT = 176;
-    private static final int NODE_UNLOCKED_COLOR = 0xFF5AB96F;
-    private static final int NODE_READY_COLOR = 0xFFE1C16E;
-    private static final int NODE_AVAILABLE_COLOR = 0xFF6F91AC;
-    private static final int NODE_PARENT_LOCKED_COLOR = 0xFF292929;
-    private static final int NODE_FOCUSED_COLOR = 0xFFFF4FD8;
-    private static final int NODE_SEARCH_MATCH_COLOR = 0xFF70D6FF;
-    private static final ResourceLocation BORDER_TEXTURE = new ResourceLocation(NMFields.modID, "textures/gui/skill/border.png");
-    private static final ResourceLocation BACKGROUND_TEXTURE = new ResourceLocation(NMFields.modID, "textures/gui/skill/background.png");
-    private static final ResourceLocation TAB_OUTLINE_TEXTURE = new ResourceLocation(NMFields.modID, "textures/gui/skill/tab_outline.png");
+public class GuiSkillTree extends GuiSkillBook {
+    private static final int BASIC_FOOTER = 14;
+    private static final int UPGRADED_FOOTER = 25;
+    private static final int HALF_NODE = 11;
+    private static final int[] BRANCH_COLORS = {0xFF74C9FA, 0xFF8CDF75, 0xFFD091FA, 0xFFFFD269, 0xFFFF827B};
+    private int viewWidth, viewHeight;
     private static int lastBranchIndex;
-    private static double lastMapX = -80.0D;
-    private static double lastMapY = -48.0D;
+    private static SkillCamera lastCamera;
+    private static SkillLayoutMode lastMode;
+    private final SkillLayoutEngine layouts = new SkillLayoutEngine();
+    private final SkillBookSettings settings = new SkillBookSettings();
+    private final SkillCamera camera;
     private int branchIndex;
-    private double mapX;
-    private double mapY;
+    private long lastFrame;
+    private boolean editingSearch;
+    private Control pressedControl;
+    private SkillNode pressedNode;
     private int lastMouseX;
     private int lastMouseY;
     private boolean dragging;
@@ -64,22 +63,44 @@ public class GuiSkillTree extends GuiScreen {
     private boolean ignoreOpeningMouseRelease;
 
     public GuiSkillTree() {
-        this(null, null);
+        this(SkillBookTier.BASIC);
     }
 
     public GuiSkillTree(GuiScreen parentScreen, SkillNode node) {
+        this(parentScreen, node, SkillBookTier.BASIC);
+    }
+
+    public GuiSkillTree(SkillBookTier tier) {
+        this(null, null, tier);
+    }
+
+    public GuiSkillTree(GuiScreen parentScreen, SkillNode node, SkillBookTier tier) {
+        super(tier);
+        theme = settings.themeFor(tier);
         this.parentScreen = parentScreen;
         this.ignoreOpeningMouseRelease = parentScreen != null;
         this.branchIndex = lastBranchIndex;
-        this.mapX = lastMapX;
-        this.mapY = lastMapY;
+        boolean restore = lastCamera != null && lastMode == effectiveMode();
+        camera = restore ? lastCamera.snapshot() : new SkillCamera();
+        if (!restore && getBranch() != null) camera.reset(layout());
         if (node != null) {
             this.focusNode(node);
         }
     }
 
+    private int footerHeight() {
+        return tier == SkillBookTier.BASIC ? BASIC_FOOTER : UPGRADED_FOOTER;
+    }
+
+    private SkillLayoutMode effectiveMode() {
+        return settings.modeFor(tier);
+    }
+
     @Override
     public void initGui() {
+        super.initGui();
+        viewWidth = Math.min(paneWidth - 2 * VIEW_INSET, journalX() - viewLeft() - 3);
+        viewHeight = paneHeight - VIEW_TOP - footerHeight();
         for (int keyCode = 0; keyCode < Keyboard.KEYBOARD_SIZE; keyCode++) {
             this.keysHeldWhenOpened[keyCode] = Keyboard.isKeyDown(keyCode);
         }
@@ -92,79 +113,98 @@ public class GuiSkillTree extends GuiScreen {
         this.hoveredJournal = -1;
         this.hoveredNode = null;
         this.drawDefaultBackground();
-        this.handleDragging(mouseX, mouseY);
-        int left = (this.width - PANE_WIDTH) / 2;
-        int top = (this.height - PANE_HEIGHT) / 2;
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-        this.mc.renderEngine.bindTexture(BACKGROUND_TEXTURE);
-//        this.drawFullTexturedRect(left - 4, top + 28 - 5, PANE_WIDTH - 16 + 16, PANE_HEIGHT - 38 + 10);
-        this.drawFullTexturedRect(left , top + 28 - 5, PANE_WIDTH - 16 + 4, PANE_HEIGHT - 38 + 10);
-        this.mc.renderEngine.bindTexture(BORDER_TEXTURE);
-        this.drawFullTexturedRect(left - 4, top + 18, PANE_WIDTH + 8, PANE_HEIGHT - 14);
+        long now = System.nanoTime();
+        SkillLayout activeLayout = null;
+        if (getBranch() != null) {
+            activeLayout = layout();
+            camera.advance(activeLayout, Math.min(0.05, (now - lastFrame) * 1e-9));
+            handleDragging(mouseX, mouseY);
+        }
+        lastFrame = now;
+        int left = paneLeft, top = paneTop;
+        if (activeLayout != null) {
+            drawBookFrame(footerHeight(), camera.x(), camera.y(), activeLayout.minY, activeLayout.maxY);
+        } else {
+            drawBookFrame(footerHeight());
+        }
         this.drawSearchBar(left, top);
         this.drawTabs(left, top, mouseX, mouseY);
-        this.drawJournalTabs(left, top, mouseX, mouseY);
-        this.drawMap(left + 14, top + 34, mouseX, mouseY, partialTicks);
+        this.drawJournalTabs(top, mouseX, mouseY);
+        this.drawMap(left + VIEW_INSET, top + VIEW_TOP, mouseX, mouseY);
         GL11.glDisable(2929);
         GL11.glDisable(2896);
-        if (this.hoveredNode != null) {
-            NodeVisualState state = this.getNodeVisualState(this.hoveredNode);
-
-            this.drawNodeTooltip(this.hoveredNode,state, mouseX, mouseY);
-        } else if (this.hoveredJournal >= 0) {
-            this.drawTooltip(JourneyJournals.title(this.hoveredJournal), mouseX, mouseY);
-        } else if (this.hoveredBranch != null) {
-            this.drawTooltip(this.hoveredBranch.getName(), mouseX, mouseY);
-        } else if (this.hoveredStats) {
-            this.drawTooltip("Statistics", mouseX, mouseY);
+        Control hoveredControl = drawControls(mouseX, mouseY);
+        if (hoveredControl == null) {
+            if (this.hoveredNode != null) {
+                NodeVisualState state = this.getNodeVisualState(this.hoveredNode);
+                this.drawNodeTooltip(this.hoveredNode, state, mouseX, mouseY);
+            } else if (this.hoveredJournal >= 0) {
+                this.drawTooltip(JourneyJournals.title(this.hoveredJournal), mouseX, mouseY);
+            } else if (this.hoveredBranch != null) {
+                this.drawTooltip(this.hoveredBranch.getName(), mouseX, mouseY);
+            } else if (this.hoveredStats) {
+                this.drawTooltip("Statistics", mouseX, mouseY);
+            }
         }
         GL11.glEnable(2929);
     }
 
+    private SkillLayout layout() {
+        return layouts.layout(getBranch(), effectiveMode());
+    }
+
+    private int viewLeft() { return paneLeft + VIEW_INSET; }
+    private int viewTop() { return paneTop + VIEW_TOP; }
+
+    private boolean inView(int x, int y) {
+        return x >= viewLeft() && x < viewLeft() + viewWidth && y >= viewTop() && y < viewTop() + viewHeight;
+    }
+
+    @Override
+    public void handleMouseInput() {
+        super.handleMouseInput();
+        int wheel = Mouse.getEventDWheel();
+        if (wheel == 0 || getBranch() == null) return;
+        int x = Mouse.getEventX() * width / mc.displayWidth;
+        int y = height - Mouse.getEventY() * height / mc.displayHeight - 1;
+        if (inView(x, y)) {
+            camera.wheel(x - viewLeft() - viewWidth * 0.5, y - viewTop() - viewHeight * 0.5, wheel);
+        }
+    }
+
     private void handleDragging(int mouseX, int mouseY) {
-        if (!Mouse.isButtonDown(0)) {
-            this.dragging = false;
-            return;
-        }
-        if (!this.dragging) {
-            this.dragging = true;
-            this.movedWhileDragging = false;
-            this.lastMouseX = mouseX;
-            this.lastMouseY = mouseY;
-            return;
-        }
-        int dx = mouseX - this.lastMouseX;
-        int dy = mouseY - this.lastMouseY;
-        if (Math.abs(dx) + Math.abs(dy) > 1) {
-            this.mapX -= dx;
-            this.mapY -= dy;
-            this.movedWhileDragging = true;
-        }
-        this.lastMouseX = mouseX;
-        this.lastMouseY = mouseY;
+        if (!dragging) return;
+        int dx = mouseX - lastMouseX;
+        int dy = mouseY - lastMouseY;
+        if (!movedWhileDragging && Math.abs(dx) + Math.abs(dy) < 2) return;
+        camera.pan(layout(), dx, dy);
+        movedWhileDragging = true;
+        lastMouseX = mouseX;
+        lastMouseY = mouseY;
     }
 
     private void drawTabs(int left, int top, int mouseX, int mouseY) {
         RenderItem renderItem = new RenderItem();
         for (SkillBranch branch : SkillRegistry.getBranches()) {
             int x = left + 12 + branch.getIndex() * 30;
-            int y = top - 18 + 11;
+            int y = top - 7;
             boolean selected = branch.getIndex() == this.branchIndex;
-            GL11.glColor4f(selected ? 1.0F : 0.65F, selected ? 1.0F : 0.65F, selected ? 1.0F : 0.65F, 1.0F);
-            this.mc.renderEngine.bindTexture(TAB_OUTLINE_TEXTURE);
-            this.drawFullTexturedRect(x, y, 26, 26);
-            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+            drawTab(x, y, selected, false);
             RenderHelper.enableGUIStandardItemLighting();
             renderItem.renderItemAndEffectIntoGUI(this.fontRenderer, this.mc.renderEngine, branch.getIcon(), x + 5, y + 5);
             RenderHelper.disableStandardItemLighting();
+            if (settings.showCrossBranchPips) {
+                GL11.glDisable(GL11.GL_DEPTH_TEST);
+                drawRect(x + 8, y + 21, x + 18, y + 23, BRANCH_COLORS[branch.getIndex() % BRANCH_COLORS.length]);
+                GL11.glEnable(GL11.GL_DEPTH_TEST);
+            }
             if (mouseX >= x && mouseX <= x + 26 && mouseY >= y && mouseY <= y + 26) {
                 this.hoveredBranch = branch;
             }
         }
         int x = left + 12 + SkillRegistry.getBranches().size() * 30;
         int y = top - 7;
-        this.mc.renderEngine.bindTexture(TAB_OUTLINE_TEXTURE);
-        this.drawFullTexturedRect(x, y, 26, 26);
+        drawTab(x, y, false, false);
         RenderHelper.enableGUIStandardItemLighting();
         renderItem.renderItemAndEffectIntoGUI(this.fontRenderer, this.mc.renderEngine,
                 new net.minecraft.src.ItemStack(net.minecraft.src.Item.paper), x + 5, y + 5);
@@ -172,19 +212,13 @@ public class GuiSkillTree extends GuiScreen {
         this.hoveredStats = mouseX >= x && mouseX < x + 26 && mouseY >= y && mouseY < y + 26;
     }
 
-    private void drawJournalTabs(int left, int top, int mouseX, int mouseY) {
+    private void drawJournalTabs(int top, int mouseX, int mouseY) {
         RenderItem renderItem = new RenderItem();
         for (int index = 0; index < JourneyJournals.COUNT; ++index) {
             if (!JourneyJournals.isUnlocked(this.mc.thePlayer, index)) continue;
-            int x = left + PANE_WIDTH + 3;
-            int y = top + 34 + index * 30;
-            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-            this.mc.renderEngine.bindTexture(TAB_OUTLINE_TEXTURE);
-            GL11.glPushMatrix();
-            GL11.glTranslatef(x + 26, y, 0);
-            GL11.glRotatef(90, 0, 0, 1);
-            this.drawFullTexturedRect(0, 0, 26, 26);
-            GL11.glPopMatrix();
+            int x = journalX();
+            int y = top + VIEW_TOP + index * 30;
+            drawTab(x, y, false, true);
             RenderHelper.enableGUIStandardItemLighting();
             renderItem.renderItemAndEffectIntoGUI(this.fontRenderer, this.mc.renderEngine,
                     new net.minecraft.src.ItemStack(JourneyJournals.item(index)), x + 5, y + 5);
@@ -197,109 +231,153 @@ public class GuiSkillTree extends GuiScreen {
         }
     }
 
-    private void drawMap(int left, int top, int mouseX, int mouseY, float partialTicks) {
-        SkillBranch branch = this.getBranch();
-        if (branch == null) {
-            return;
+    private void drawMap(int left, int top, int mouseX, int mouseY) {
+        SkillBranch branch = getBranch();
+        if (branch == null) return;
+        SkillLayout layout = layout();
+        hoveredNode = getNodeAt(mouseX, mouseY);
+        GL11.glPushAttrib(GL11.GL_SCISSOR_BIT | GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_LINE_BIT | GL11.GL_CURRENT_BIT);
+        GL11.glEnable(GL11.GL_SCISSOR_TEST);
+        applyScissor(left, top, viewWidth, viewHeight);
+        GL11.glPushMatrix();
+        try {
+            GL11.glTranslated(left + viewWidth * 0.5, top + viewHeight * 0.5, 0);
+            GL11.glScaled(camera.zoom(), camera.zoom(), 1);
+            GL11.glTranslated(-camera.x(), -camera.y(), 0);
+            GL11.glDisable(GL11.GL_DEPTH_TEST);
+            GL11.glDisable(GL11.GL_LIGHTING);
+            GL11.glDisable(GL11.GL_TEXTURE_2D);
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            if (settings.showGuides && effectiveMode() != SkillLayoutMode.CLASSIC && !layout.guides.isEmpty()) drawGuides(layout);
+            drawEdges(branch, layout);
+            GL11.glDisable(GL11.GL_BLEND);
+            GL11.glEnable(GL11.GL_TEXTURE_2D);
+            GL11.glColor4f(1, 1, 1, 1);
+            drawNodes(branch, layout);
+            drawBursts(branch, layout);
+        } finally {
+            GL11.glPopMatrix();
+            GL11.glPopAttrib();
         }
-        GL11.glEnable(3089);
-        this.applyScissor(left, top, VIEW_WIDTH, VIEW_HEIGHT);
-        int windowX = MathHelper.floor_double(this.mapX);
-        int windowY = MathHelper.floor_double(this.mapY);
-//        this.drawGrid(left, top, windowX, windowY);
-        GL11.glDisable(3553);
+    }
+
+    private void drawGuides(SkillLayout layout) {
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_LINE_BIT);
+        GL11.glDisable(GL11.GL_ALPHA_TEST);
+        GL11.glDisable(GL11.GL_CULL_FACE);
+        GL11.glEnable(GL11.GL_LINE_SMOOTH);
+        GL11.glLineWidth(1);
+        int index = 0;
+        for (SkillLayout.Guide guide : layout.guides) {
+            int color = theme.guideColor(index++);
+            if (guide.closed()) {
+                tint(color, 0.055F);
+                GL11.glBegin(GL11.GL_TRIANGLE_FAN);
+                for (SkillLayout.Point p : guide.path()) GL11.glVertex2d(p.x(), p.y());
+                GL11.glEnd();
+            }
+            tint(color, 0.22F);
+            GL11.glBegin(guide.closed() ? GL11.GL_LINE_LOOP : GL11.GL_LINE_STRIP);
+            for (SkillLayout.Point p : guide.path()) GL11.glVertex2d(p.x(), p.y());
+            GL11.glEnd();
+        }
+        GL11.glPopAttrib();
+    }
+
+    private void drawEdges(SkillBranch branch, SkillLayout layout) {
+        boolean classic = effectiveMode() == SkillLayoutMode.CLASSIC;
+        if (!classic) GL11.glEnable(GL11.GL_LINE_SMOOTH);
+        GL11.glLineWidth(1.5F);
+        GL11.glBegin(GL11.GL_LINES);
         for (SkillNode node : branch.getNodes()) {
+            SkillLayout.Point child = layout.points.get(node);
+            boolean unlocked = SkillHandler.isUnlocked(mc.thePlayer, node);
+            boolean locked = !unlocked && !SkillHandler.hasUnlockedAllParents(mc.thePlayer, node);
+            tint(unlocked ? theme.graph.unlockedEdge()
+                    : locked ? theme.graph.lockedEdge() : theme.graph.availableEdge(), 1);
             for (SkillNode parent : node.parents) {
-                if (parent != null && parent.branch == branch) {
-                    int x1 = left + node.displayColumn * GRID - windowX + 11;
-                    int y1 = top + node.displayRow * GRID - windowY + 11;
-                    int x2 = left + parent.displayColumn * GRID - windowX + 11;
-                    int y2 = top + parent.displayRow * GRID - windowY + 11;
-                    boolean unlocked = SkillHandler.isUnlocked(this.mc.thePlayer, node);
-                    boolean parentLocked = !unlocked && !SkillHandler.hasUnlockedAllParents(this.mc.thePlayer, node);
-                    int color = unlocked ? 0xFF70C174 : parentLocked ? 0xFF242424 : 0xFF4A6478;
-                    drawRect(Math.min(x1, x2), y1, Math.max(x1, x2) + 1, y1 + 1, color);
-                    drawRect(x2, Math.min(y1, y2), x2 + 1, Math.max(y1, y2) + 1, color);
+                if (parent == null || parent.branch != branch) continue;
+                SkillLayout.Point p = layout.points.get(parent);
+                GL11.glVertex2d(p.x(), p.y());
+                if (classic) {
+                    GL11.glVertex2d(p.x(), child.y());
+                    GL11.glVertex2d(p.x(), child.y());
                 }
+                GL11.glVertex2d(child.x(), child.y());
             }
         }
-        GL11.glEnable(3553);
-        SkillNode hovered = this.drawNodes(branch, left, top, windowX, windowY, mouseX, mouseY);
-        this.drawBursts(branch, left - windowX, top - windowY);
-        GL11.glDisable(3089);
-        if (hovered != null) {
-            this.hoveredNode = hovered;
-        }
+        GL11.glEnd();
+        GL11.glDisable(GL11.GL_LINE_SMOOTH);
     }
 
     public void celebrate(SkillNode node) {
-        this.bursts.put(node, Minecraft.getSystemTime());
+        bursts.put(node, Minecraft.getSystemTime());
     }
 
-    private void drawBursts(SkillBranch branch, int left, int top) {
-        if (this.bursts.isEmpty()) return;
+    private void drawBursts(SkillBranch branch, SkillLayout layout) {
+        if (bursts.isEmpty()) return;
         long now = Minecraft.getSystemTime();
-        this.bursts.values().removeIf(start -> now - start >= SkillBurst.DURATION_MS);
+        bursts.values().removeIf(start -> now - start >= SkillBurst.DURATION_MS);
         GL11.glDisable(GL11.GL_DEPTH_TEST);
-        this.bursts.forEach((node, start) -> {
+        bursts.forEach((node, start) -> {
             if (node.branch == branch) {
-                SkillBurst.draw(left + node.displayColumn * GRID + 11, top + node.displayRow * GRID + 11,
-                        now - start, Gui::drawRect);
+                SkillLayout.Point point = layout.points.get(node);
+                GL11.glPushMatrix();
+                GL11.glTranslated(point.x(), point.y(), 0);
+                SkillBurst.draw(0, 0, now - start, Gui::drawRect);
+                GL11.glPopMatrix();
             }
         });
-        GL11.glColor4f(1, 1, 1, 1);
-        GL11.glEnable(GL11.GL_DEPTH_TEST);
     }
 
-    private void drawGrid(int left, int top, int windowX, int windowY) {
-        for (int x = -windowX % 16; x < VIEW_WIDTH; x += 16) {
-            drawRect(left + x, top, left + x + 1, top + VIEW_HEIGHT, 0x22101010);
-        }
-        for (int y = -windowY % 16; y < VIEW_HEIGHT; y += 16) {
-            drawRect(left, top + y, left + VIEW_WIDTH, top + y + 1, 0x22101010);
-        }
-    }
-
-    private SkillNode drawNodes(SkillBranch branch, int left, int top, int windowX, int windowY, int mouseX, int mouseY) {
+    private void drawNodes(SkillBranch branch, SkillLayout layout) {
         RenderItem renderItem = new RenderItem();
-        SkillNode hovered = null;
+        double hw = viewWidth * 0.5 / camera.zoom() + 17;
+        double hh = viewHeight * 0.5 / camera.zoom() + 17;
         for (SkillNode node : branch.getNodes()) {
-            int x = left + node.displayColumn * GRID - windowX;
-            int y = top + node.displayRow * GRID - windowY;
-            if (x < left - 24 || y < top - 24 || x > left + VIEW_WIDTH || y > top + VIEW_HEIGHT) {
-                continue;
-            }
-            NodeVisualState state = this.getNodeVisualState(node);
+            SkillLayout.Point point = layout.points.get(node);
+            if (Math.abs(point.x() - camera.x()) > hw || Math.abs(point.y() - camera.y()) > hh) continue;
+            GL11.glPushMatrix();
+            GL11.glTranslated(point.x() - HALF_NODE, point.y() - HALF_NODE, 0);
+            GL11.glDisable(GL11.GL_DEPTH_TEST);
+            NodeVisualState state = getNodeVisualState(node);
             int color = switch (state) {
-                case UNLOCKED -> NODE_UNLOCKED_COLOR;
-                case READY -> NODE_READY_COLOR;
-                case AVAILABLE -> NODE_AVAILABLE_COLOR;
-                case PARENT_LOCKED -> NODE_PARENT_LOCKED_COLOR;
+                case UNLOCKED -> theme.graph.unlocked();
+                case READY -> theme.graph.ready();
+                case AVAILABLE -> theme.graph.available();
+                case PARENT_LOCKED -> theme.graph.locked();
             };
-            if (this.isSearchMatch(node)) {
-                drawRect(x - 4, y - 4, x + 26, y + 26, NODE_SEARCH_MATCH_COLOR);
-            }
-            if (node == this.focusedNode) {
-                drawRect(x - 6, y - 6, x + 28, y + 28, NODE_FOCUSED_COLOR);
-            }
-            drawRect(x - 2, y - 2, x + 24, y + 24, color);
-            drawRect(x, y, x + 22, y + 22, state == NodeVisualState.PARENT_LOCKED ? 0xFF080808 : 0xFF111111);
+            if (isSearchMatch(node)) drawRect(-4, -4, 26, 26, theme.controls.search());
+            if (node == focusedNode) drawRect(-6, -6, 28, 28, theme.graph.focus());
+            drawRect(-2, -2, 24, 24, color);
+            drawRect(0, 0, 22, 22, state == NodeVisualState.PARENT_LOCKED ? 0xFF080808 : theme.graph.fill());
+            GL11.glEnable(GL11.GL_DEPTH_TEST);
             RenderHelper.enableGUIStandardItemLighting();
-            renderItem.renderItemAndEffectIntoGUI(this.fontRenderer, this.mc.renderEngine, node.icon, x + 3, y + 3);
+            renderItem.renderItemAndEffectIntoGUI(fontRenderer, mc.renderEngine, node.icon, 3, 3);
             RenderHelper.disableStandardItemLighting();
+            GL11.glDisable(GL11.GL_DEPTH_TEST);
             if (state == NodeVisualState.PARENT_LOCKED) {
-                // Item rendering writes to the depth buffer, which can otherwise hide this 2D overlay.
-                GL11.glDisable(GL11.GL_DEPTH_TEST);
-                drawRect(x, y, x + 22, y + 22, 0xA8000000);
-                this.drawParentLockBadge(x, y);
-                GL11.glEnable(GL11.GL_DEPTH_TEST);
+                drawRect(0, 0, 22, 22, 0xA8000000);
+                drawParentLockBadge(0, 0);
             }
-            if (mouseX >= x && mouseX <= x + 22 && mouseY >= y && mouseY <= y + 22
-                    && mouseX >= left && mouseX <= left + VIEW_WIDTH && mouseY >= top && mouseY <= top + VIEW_HEIGHT) {
-                hovered = node;
-            }
+            if (settings.showCrossBranchPips) drawPips(node);
+            GL11.glPopMatrix();
         }
-        return hovered;
+    }
+
+    private void drawPips(SkillNode node) {
+        int seen = 0, x = 0;
+        for (SkillNode parent : node.parents) {
+            if (parent == null || parent.branch == null || parent.branch == node.branch) continue;
+            int index = parent.branch.getIndex();
+            if ((seen & (1 << index)) != 0) continue;
+            seen |= 1 << index;
+            drawRect(x - 1, -3, x + 4, 2, 0xFF141414);
+            drawRect(x, -2, x + 3, 1, BRANCH_COLORS[index % BRANCH_COLORS.length]);
+            x += 5;
+        }
     }
 
     private void drawNodeTooltip(SkillNode node, NodeVisualState state, int mouseX, int mouseY) {
@@ -318,10 +396,10 @@ public class GuiSkillTree extends GuiScreen {
         if (!parents.isEmpty()) {
             body += (body.isEmpty() || body.endsWith("\n") ? "" : "\n") + parents;
         }
-        int width = Math.max(140, Math.max(this.fontRenderer.getStringWidth(node.name), this.fontRenderer.splitStringWidth(body, 180)));
+        int width = Math.min(this.width - 12, Math.max(166, this.fontRenderer.getStringWidth(node.name)));
         int height = 24 + this.fontRenderer.splitStringWidth(body, width);
-        int x = mouseX + 12;
-        int y = mouseY - 4;
+        int x = tooltipX(mouseX, width);
+        int y = Math.max(5, Math.min(mouseY - 4, this.height - height - 5));
         this.drawGradientRect(x - 3, y - 3, x + width + 3, y + height + 3, 0xE0000000, 0xE0000000);
         int titleColor = switch (state) {
             case UNLOCKED -> 0x70FF83;
@@ -366,22 +444,129 @@ public class GuiSkillTree extends GuiScreen {
         drawRect(x + 17, y + 12, x + 19, y + 15, 0xFF202020);
     }
 
+    private int tooltipX(int mouseX, int width) {
+        return mouseX + width + 17 <= this.width ? mouseX + 12 : Math.max(5, mouseX - width - 12);
+    }
+
     private void drawTooltip(String text, int mouseX, int mouseY) {
-        int x = mouseX + 12;
-        int y = mouseY - 4;
-        int width = this.fontRenderer.getStringWidth(text);
+        int width = fontRenderer.getStringWidth(text);
+        int x = tooltipX(mouseX, width);
+        int y = Math.max(5, Math.min(mouseY - 4, height - 18));
         this.drawGradientRect(x - 3, y - 3, x + width + 3, y + 12, 0xE0000000, 0xE0000000);
         this.fontRenderer.drawStringWithShadow(text, x, y, 0xFFFFFF);
     }
 
+    private enum Control {
+        LAYOUT("Switch Layout", 86),
+        THEME("Switch Theme", 86);
+
+        final String text;
+        final int width;
+
+        Control(String text, int width) {
+            this.text = text;
+            this.width = width;
+        }
+    }
+
+    private boolean hasUpgradedControls() {
+        return tier != SkillBookTier.BASIC;
+    }
+
+    private int controlGap() {
+        return 6;
+    }
+
+    private int controlTop() {
+        return viewTop() + viewHeight + 4;
+    }
+
+    private int controlWidth(Control control) {
+        return hasUpgradedControls() ? control.width : 0;
+    }
+
+    private int controlX(Control control) {
+        int totalWidth = Control.LAYOUT.width + controlGap() + Control.THEME.width;
+        int startX = viewLeft() + (viewWidth - totalWidth) / 2;
+        return control == Control.LAYOUT ? startX : startX + Control.LAYOUT.width + controlGap();
+    }
+
+    private Control controlAt(int x, int y) {
+        if (!hasUpgradedControls()) return null;
+        int top = controlTop();
+        if (y < top || y >= top + 15) return null;
+        for (Control control : Control.values()) {
+            int left = controlX(control);
+            if (x >= left && x < left + controlWidth(control)) return control;
+        }
+        return null;
+    }
+
+    private Control drawControls(int mouseX, int mouseY) {
+        if (!hasUpgradedControls()) return null;
+        Control hovered = controlAt(mouseX, mouseY);
+        int y = controlTop();
+        for (Control control : Control.values()) {
+            int size = controlWidth(control);
+            if (size == 0) continue;
+            int x = controlX(control);
+            boolean isHovered = hovered == control;
+            if (theme.classicFrame) {
+                int fill = isHovered ? 0xFFB0B0B0 : 0xFF9C9C9C;
+                int topBevel = isHovered ? 0xFFEAEAEA : 0xFFD4D4D4;
+                int botBevel = isHovered ? 0xFF666666 : 0xFF565656;
+                drawRect(x, y, x + size, y + 15, 0xFF2B2B2B);
+                drawRect(x + 1, y + 1, x + size - 1, y + 14, fill);
+                drawRect(x + 1, y + 1, x + size - 1, y + 2, topBevel);
+                drawRect(x + 1, y + 1, x + 2, y + 14, topBevel);
+                drawRect(x + 1, y + 13, x + size - 1, y + 14, botBevel);
+                drawRect(x + size - 2, y + 1, x + size - 1, y + 14, botBevel);
+                drawCenteredString(fontRenderer, control.text, x + size / 2, y + 4, isHovered ? 0xFFFFA0 : 0xFFFFFF);
+            } else {
+                int border = isHovered ? theme.frame.highlight() : theme.frame.rim();
+                int fill = isHovered ? theme.controls.active() : theme.frame.surface();
+                drawRect(x, y + 1, x + size, y + 14, border);
+                drawRect(x + 1, y, x + size - 1, y + 15, border);
+                drawRect(x + 1, y + 1, x + size - 1, y + 14, fill);
+                drawCenteredString(fontRenderer, control.text, x + size / 2, y + 4,
+                        isHovered ? theme.controls.activeText() : theme.controls.text());
+            }
+        }
+        return hovered;
+    }
+
+    private void activate(Control control) {
+        if (!hasUpgradedControls()) return;
+        switch (control) {
+            case LAYOUT -> {
+                settings.mode = settings.mode.next();
+                if (getBranch() != null) {
+                    if (focusedNode != null && focusedNode.branch == getBranch()) focusNode(focusedNode);
+                    else camera.focus(layout().start);
+                }
+            }
+            case THEME -> theme = settings.cycleTheme(tier);
+        }
+        settings.save();
+    }
+
+    private void resetCamera() {
+        focusedNode = null;
+        if (getBranch() != null) camera.reset(layout());
+    }
+
+    private int searchLeft(int left) {
+        return left + 12 + (SkillRegistry.getBranches().size() + 1) * 30 + 6;
+    }
+
     private void drawSearchBar(int left, int top) {
-        int x = left + 198;
+        int x = searchLeft(left);
         int y = top + 3;
-        int width = 106;
-        drawRect(x, y, x + width, y + 15, 0xFF111111);
-        drawRect(x + 1, y + 1, x + width - 1, y + 14, 0xFF303030);
-        String text = "Search: " + this.searchText;
-        this.fontRenderer.drawStringWithShadow(this.fontRenderer.trimStringToWidth(text, width - 6), x + 3, y + 4, 0xFFFFFF);
+        int width = left + paneWidth - VIEW_INSET - x;
+        drawRect(x, y, x + width, y + 15, editingSearch ? theme.controls.search() : theme.frame.rim());
+        drawRect(x + 1, y + 1, x + width - 1, y + 14, theme.controls.input());
+        String text = searchText.isEmpty() && !editingSearch ? "Search..." : searchText + (editingSearch ? "_" : "");
+        fontRenderer.drawStringWithShadow(fontRenderer.trimStringToWidth(text, width - 6), x + 3, y + 4, theme.controls.text());
     }
 
     private boolean isSearchMatch(SkillNode node) {
@@ -447,6 +632,14 @@ public class GuiSkillTree extends GuiScreen {
 
     @Override
     protected void keyTyped(char character, int keyCode) {
+        if (keyCode == Keyboard.KEY_R && !editingSearch) {
+            resetCamera();
+            return;
+        }
+        if (keyCode == Keyboard.KEY_ESCAPE && editingSearch) {
+            editingSearch = false;
+            return;
+        }
         if (keyCode == Keyboard.KEY_ESCAPE && this.parentScreen != null) {
             this.mc.displayGuiScreen(this.parentScreen);
             return;
@@ -460,6 +653,7 @@ public class GuiSkillTree extends GuiScreen {
             return;
         }
         if (keyCode == Keyboard.KEY_RETURN || keyCode == Keyboard.KEY_NUMPADENTER) {
+            editingSearch = false;
             if (!this.searchText.isEmpty()) {
                 this.focusNextSearchResult();
             }
@@ -467,6 +661,7 @@ public class GuiSkillTree extends GuiScreen {
         }
         if (character >= ' ' && character <= '~') {
             if (this.searchText.length() < 15) {
+                editingSearch = true;
                 this.searchText += character;
                 this.searchResultIndex = 0;
             }
@@ -478,8 +673,10 @@ public class GuiSkillTree extends GuiScreen {
     @Override
     public void onGuiClosed() {
         lastBranchIndex = this.branchIndex;
-        lastMapX = this.mapX;
-        lastMapY = this.mapY;
+        lastCamera = camera.snapshot();
+        lastMode = effectiveMode();
+        dragging = false;
+        editingSearch = false;
         this.searchText = "";
         this.searchResultIndex = 0;
     }
@@ -495,6 +692,15 @@ public class GuiSkillTree extends GuiScreen {
         }
         if (button == 0) {
             this.ignoreOpeningMouseRelease = false;
+            int left = paneLeft, top = paneTop;
+            editingSearch = mouseX >= searchLeft(left) && mouseX < left + paneWidth - VIEW_INSET
+                    && mouseY >= top + 3 && mouseY < top + 18;
+            pressedControl = controlAt(mouseX, mouseY);
+            dragging = inView(mouseX, mouseY) && getBranch() != null;
+            movedWhileDragging = false;
+            pressedNode = getNodeAt(mouseX, mouseY);
+            lastMouseX = mouseX;
+            lastMouseY = mouseY;
         }
         super.mouseClicked(mouseX, mouseY, button);
     }
@@ -507,8 +713,26 @@ public class GuiSkillTree extends GuiScreen {
                 this.dragging = false;
                 return;
             }
-            int left = (this.width - PANE_WIDTH) / 2;
-            int top = (this.height - PANE_HEIGHT) / 2;
+            int left = paneLeft;
+            int top = paneTop;
+            if (pressedControl != null) {
+                Control pressed = pressedControl;
+                pressedControl = null;
+                if (pressed == controlAt(mouseX, mouseY)) activate(pressed);
+                return;
+            }
+            if (dragging) {
+                handleDragging(mouseX, mouseY);
+                dragging = false;
+                SkillNode clicked = getNodeAt(mouseX, mouseY);
+                if (movedWhileDragging || clicked == null || clicked != pressedNode) return;
+                if (getNodeVisualState(clicked) == NodeVisualState.PARENT_LOCKED) {
+                    focusFirstLockedParent(clicked);
+                } else if (!SkillHandler.isUnlocked(mc.thePlayer, clicked)) {
+                    SkillNet.sendUnlockRequest(clicked.id.toString());
+                }
+                return;
+            }
             int statsX = left + 12 + SkillRegistry.getBranches().size() * 30;
             if (mouseX >= statsX && mouseX < statsX + 26
                     && mouseY >= top - 7 && mouseY < top + 19) {
@@ -516,8 +740,8 @@ public class GuiSkillTree extends GuiScreen {
                 return;
             }
             for (int index = 0; index < JourneyJournals.COUNT; ++index) {
-                int x = left + PANE_WIDTH + 3;
-                int y = top + 34 + index * 30;
+                int x = journalX();
+                int y = top + VIEW_TOP + index * 30;
                 if (JourneyJournals.isUnlocked(this.mc.thePlayer, index)
                         && mouseX >= x && mouseX < x + 26 && mouseY >= y && mouseY < y + 26) {
                     this.mc.displayGuiScreen(new GuiJourneyJournal(this.mc.thePlayer, index, this));
@@ -526,20 +750,10 @@ public class GuiSkillTree extends GuiScreen {
             }
             for (SkillBranch branch : SkillRegistry.getBranches()) {
                 int x = left + 12 + branch.getIndex() * 30;
-                int y = top - 18 + 11;
+                int y = top - 7;
                 if (mouseX >= x && mouseX <= x + 26 && mouseY >= y && mouseY <= y + 26) {
-                    this.branchIndex = branch.getIndex();
-                    this.mapX = -80.0D;
-                    this.mapY = -48.0D;
+                    selectBranch(branch.getIndex());
                     return;
-                }
-            }
-            if (!this.movedWhileDragging) {
-                SkillNode clicked = this.getNodeAt(mouseX, mouseY);
-                if (clicked != null && this.getNodeVisualState(clicked) == NodeVisualState.PARENT_LOCKED) {
-                    this.focusFirstLockedParent(clicked);
-                } else if (clicked != null && !SkillHandler.isUnlocked(this.mc.thePlayer, clicked)) {
-                    SkillNet.sendUnlockRequest(clicked.id.toString());
                 }
             }
         }
@@ -547,28 +761,22 @@ public class GuiSkillTree extends GuiScreen {
     }
 
     void selectBranch(int index) {
-        this.branchIndex = index;
-        this.mapX = -80.0D;
-        this.mapY = -48.0D;
+        branchIndex = index;
+        focusedNode = null;
+        if (getBranch() != null) camera.focus(layout().start);
     }
 
     private SkillNode getNodeAt(int mouseX, int mouseY) {
-        SkillBranch branch = this.getBranch();
-        if (branch == null) {
-            return null;
-        }
-        int left = (this.width - PANE_WIDTH) / 2 + 14;
-        int top = (this.height - PANE_HEIGHT) / 2 + 34;
-        if (mouseX < left || mouseX >= left + VIEW_WIDTH
-                || mouseY < top || mouseY >= top + VIEW_HEIGHT) return null;
-        int windowX = MathHelper.floor_double(this.mapX);
-        int windowY = MathHelper.floor_double(this.mapY);
-        for (SkillNode node : branch.getNodes()) {
-            int x = left + node.displayColumn * GRID - windowX;
-            int y = top + node.displayRow * GRID - windowY;
-            if (mouseX >= x && mouseX <= x + 22 && mouseY >= y && mouseY <= y + 22) {
-                return node;
-            }
+        SkillBranch branch = getBranch();
+        if (branch == null || !inView(mouseX, mouseY)) return null;
+        double x = camera.worldX(mouseX - viewLeft() - viewWidth * 0.5);
+        double y = camera.worldY(mouseY - viewTop() - viewHeight * 0.5);
+        SkillLayout layout = layout();
+        // Reverse draw order also selects the visible node at duplicate Classic positions.
+        for (int i = branch.getNodes().size() - 1; i >= 0; i--) {
+            SkillNode node = branch.getNodes().get(i);
+            SkillLayout.Point p = layout.points.get(node);
+            if (Math.abs(x - p.x()) <= HALF_NODE && Math.abs(y - p.y()) <= HALF_NODE) return node;
         }
         return null;
     }
@@ -587,8 +795,7 @@ public class GuiSkillTree extends GuiScreen {
         if (node.branch != null) {
             this.branchIndex = node.branch.getIndex();
         }
-        this.mapX = node.displayColumn * GRID - (VIEW_WIDTH - 22) / 2.0D;
-        this.mapY = node.displayRow * GRID - (VIEW_HEIGHT - 22) / 2.0D;
+        camera.focus(layout().points.get(node));
     }
 
     private SkillBranch getBranch() {
@@ -602,16 +809,6 @@ public class GuiSkillTree extends GuiScreen {
         ScaledResolution sr = new ScaledResolution(this.mc.gameSettings, this.mc.displayWidth, this.mc.displayHeight);
         int scale = sr.getScaleFactor();
         GL11.glScissor(x * scale, this.mc.displayHeight - (y + height) * scale, width * scale, height * scale);
-    }
-
-    private void drawFullTexturedRect(int x, int y, int width, int height) {
-        Tessellator tessellator = Tessellator.instance;
-        tessellator.startDrawingQuads();
-        tessellator.addVertexWithUV(x, y + height, this.zLevel, 0.0D, 1.0D);
-        tessellator.addVertexWithUV(x + width, y + height, this.zLevel, 1.0D, 1.0D);
-        tessellator.addVertexWithUV(x + width, y, this.zLevel, 1.0D, 0.0D);
-        tessellator.addVertexWithUV(x, y, this.zLevel, 0.0D, 0.0D);
-        tessellator.draw();
     }
 
     private enum NodeVisualState {

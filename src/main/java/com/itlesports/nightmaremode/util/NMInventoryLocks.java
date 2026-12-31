@@ -5,12 +5,13 @@ import net.minecraft.src.EntityPlayer;
 import net.minecraft.src.InventoryPlayer;
 import net.minecraft.src.ItemStack;
 import net.minecraft.src.Slot;
+import com.itlesports.nightmaremode.skill.item.ItemSkillBook;
 import com.itlesports.nightmaremode.skill.SkillHandler;
 
 public final class NMInventoryLocks {
     public static boolean isSoulbound(ItemStack stack) {
         return stack != null && (stack.getItem() == net.minecraft.src.Item.compass
-                || stack.getItem() == com.itlesports.nightmaremode.item.NMItems.skillBook);
+                || ItemSkillBook.isSkillBook(stack));
     }
     private static final int[] HOTBAR_SLOT_LEVELS = {0, 3, 6, 9, 12, 15};
     private static final int SECOND_BACKPACK_ROW_LEVEL = 10;
@@ -52,18 +53,27 @@ public final class NMInventoryLocks {
         return Math.min(9, Math.max(unlocked, 1 + data.permanentXpHotbarSlots) + data.extraHotbarSlots);
     }
 
-    public static int getUnlockedBackpackSlots(EntityPlayer player) {
+    public static boolean isSecondBackpackRowUnlocked(EntityPlayer player) {
         if (player == null || player.capabilities == null || player.capabilities.isCreativeMode
                 || NightmareMode.devMode || NightmareMode.fullInventoryCapacity) {
-            return 27;
+            return true;
         }
+        return getInventoryLevel(player) >= SECOND_BACKPACK_ROW_LEVEL
+                || SkillHandler.getPlayerData(player).secondInventoryRowUnlocked;
+    }
 
-        int unlockedRows = getInventoryLevel(player) >= SECOND_BACKPACK_ROW_LEVEL
-                || SkillHandler.getPlayerData(player).secondInventoryRowUnlocked ? 2 : 1;
-        if (SkillHandler.getPlayerData(player).thirdInventoryRowUnlocked) {
-            unlockedRows = 3;
+    public static boolean isThirdBackpackRowUnlocked(EntityPlayer player) {
+        if (player == null || player.capabilities == null || player.capabilities.isCreativeMode
+                || NightmareMode.devMode || NightmareMode.fullInventoryCapacity) {
+            return true;
         }
-        return unlockedRows * 9;
+        return SkillHandler.getPlayerData(player).thirdInventoryRowUnlocked;
+    }
+
+    public static int getUnlockedBackpackSlots(EntityPlayer player) {
+        return 9
+                + (isSecondBackpackRowUnlocked(player) ? 9 : 0)
+                + (isThirdBackpackRowUnlocked(player) ? 9 : 0);
     }
 
     public static boolean isMainInventorySlotUnlocked(EntityPlayer player, int slotIndex) {
@@ -73,8 +83,14 @@ public final class NMInventoryLocks {
         if (slotIndex < 9) {
             return slotIndex < getUnlockedHotbarSlots(player);
         }
+        if (slotIndex < 18) {
+            return true;
+        }
+        if (slotIndex < 27) {
+            return isSecondBackpackRowUnlocked(player);
+        }
         if (slotIndex < 36) {
-            return slotIndex - 9 < getUnlockedBackpackSlots(player);
+            return isThirdBackpackRowUnlocked(player);
         }
         return true;
     }
@@ -86,7 +102,9 @@ public final class NMInventoryLocks {
         if (slotIndex < 0) return false;
         com.itlesports.nightmaremode.skill.SkillTreeData data = SkillHandler.getPlayerData(player);
         if (slotIndex < 9) return slotIndex < Math.min(9, 1 + data.permanentXpHotbarSlots + data.extraHotbarSlots);
-        if (slotIndex < 36) return slotIndex - 9 < (data.thirdInventoryRowUnlocked ? 27 : data.secondInventoryRowUnlocked ? 18 : 9);
+        if (slotIndex < 18) return true;
+        if (slotIndex < 27) return data.secondInventoryRowUnlocked;
+        if (slotIndex < 36) return data.thirdInventoryRowUnlocked;
         return true;
     }
 

@@ -304,8 +304,10 @@ public class NMBlocks {
         }
         vulcaniteOre = new BlockExpeditionOre(2634, "ifhyVulcaniteOre", NMItems.rawVulcanite);
         borealiteOre = new BlockExpeditionOre(2635, "ifhyBorealiteOre", NMItems.rawBorealite);
-        charredVent = new BlockJourneyTerrain(2637, Material.rock).setHardness(2.0F).setResistance(5.0F)
-                .setPicksEffectiveOn().setStepSound(Block.soundStoneFootstep).setLightValue(0.5F)
+        charredVent = new BlockJourneyTerrain(2637, Material.rock)
+                .enableCobbled("nightmare:ifhyCharredVentCobbled")
+                .setHardness(2.0F).setResistance(5.0F)
+                .setStepSound(Block.soundStoneFootstep).setLightValue(0.5F)
                 .setUnlocalizedName("ifhyCharredVent").setTextureName("nightmare:ifhyCharredVent")
                 .setCreativeTab(CreativeTabs.tabBlock);
         packedGlacialIce = new BlockJourneyTerrain(2638, Material.rock).setHardness(1.2F).setResistance(4.0F)
@@ -313,7 +315,8 @@ public class NMBlocks {
                 .setUnlocalizedName("ifhyPackedGlacialIce").setTextureName("nightmare:ifhyPackedGlacialIce")
                 .setCreativeTab(CreativeTabs.tabBlock);
         packedGlacialIce.slipperiness = 0.98F;
-        for (Block block : new Block[]{vulcaniteOre, borealiteOre, charredVent, packedGlacialIce}) {
+        Item.itemsList[charredVent.blockID] = new com.itlesports.nightmaremode.item.itemblock.ItemBlockJourneyTerrain(charredVent.blockID - 256);
+        for (Block block : new Block[]{vulcaniteOre, borealiteOre, packedGlacialIce}) {
             Item.itemsList[block.blockID] = new NMItemBlock(block.blockID - 256);
         }
         com.itlesports.nightmaremode.worldgen.JourneyBiome.registerBlocks();
@@ -728,8 +731,14 @@ public class NMBlocks {
                 .growsVegetation()
                 .name("nmFlowerDirt")
                 .build()
-        );
-        underFlowerDirts.setStepSound(BTWBlocks.dirtStepSound);
+        ) {
+            @Override
+            public boolean dropComponentItemsOnBadBreak(World world, int x, int y, int z, int metadata, float chanceOfDrop) {
+                this.dropItemsIndividually(world, x, y, z, btw.item.BTWItems.dirtPile.itemID, 6, 0, chanceOfDrop);
+                return true;
+            }
+        };
+        underFlowerDirts.setShovelsEffectiveOn().setHardness(0.6F).setStepSound(BTWBlocks.dirtStepSound);
         Item.itemsList[underFlowerDirts.blockID] = new NMItemBlockMeta(underFlowerDirts.blockID - 256, underFlowerDirts);
 
         yellowFlowerRoots = new BlockTallFlower(2328);

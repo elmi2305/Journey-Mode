@@ -153,6 +153,11 @@ public final class JourneyProfile {
         root.setCompoundTag(TAG, tag);
     }
 
+    /** Returns the ordered progression milestone achievements tracked for the title card. */
+    public static Achievement<?>[] getProgressionAchievements() {
+        return PROGRESSION.clone();
+    }
+
     /** Called only after AchievementHandler has successfully stored an unlock. */
     public void updateProgressFromAchievement(Achievement<?> achievement) {
         if (!this.valid || achievement == null) return;

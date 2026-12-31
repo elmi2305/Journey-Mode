@@ -22,8 +22,9 @@ public class ItemKnowledgeBook extends NMItem {
         super(itemId);
         this.setMaxStackSize(1);
         this.setHasSubtypes(true);
-        this.setCreativeTab(CreativeTabs.tabMisc);
+        this.setCreativeTab(null);
         this.setUnlocalizedName("nmKnowledgeBook");
+        this.hideFromEMI();
     }
 
     @Override

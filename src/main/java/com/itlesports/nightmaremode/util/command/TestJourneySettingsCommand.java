@@ -16,7 +16,7 @@ public final class TestJourneySettingsCommand extends CommandBase {
         return "/" + this.getCommandName() + (this.combat ? " [easy|hard]" : " [low|high]");
     }
     @Override public int getRequiredPermissionLevel() { return 0; }
-    @Override public boolean canCommandSenderUseCommand(ICommandSender sender) { return NightmareMode.showBetaOverlay; }
+    @Override public boolean canCommandSenderUseCommand(ICommandSender sender) { return NightmareMode.enableDevTools; }
     @Override public List addTabCompletionOptions(ICommandSender sender, String[] args) {
         return args.length == 1 ? getListOfStringsMatchingLastWord(args,
                 this.combat ? new String[]{"easy", "hard"} : new String[]{"low", "high"}) : null;

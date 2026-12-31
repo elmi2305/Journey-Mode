@@ -224,6 +224,10 @@ public enum JourneyAlloys {
         return true;
     }
 
+    public Item chestplate() {
+        return this.armor == null || this.armor.length < 2 ? null : this.armor[1];
+    }
+
     public boolean ownsEquipment(ItemStack stack) {
         if (stack == null) return false;
         if (ownsTool(stack)) return true;

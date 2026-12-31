@@ -2,10 +2,12 @@ package com.itlesports.nightmaremode.block.tileEntities;
 
 import btw.block.BTWBlocks;
 import btw.block.blocks.CampfireBlock;
+import api.achievement.AchievementEventDispatcher;
 import api.block.TileEntityDataPacketHandler;
 import api.item.items.FireStarterItem;
 import api.item.items.ToolItem;
 import api.item.util.ItemUtils;
+import com.itlesports.nightmaremode.achievements.NMAchievementEvents;
 import com.itlesports.nightmaremode.crafting.manager.CisternRecipeManager;
 import com.itlesports.nightmaremode.crafting.recipe.types.CisternRecipe;
 import com.itlesports.nightmaremode.crafting.recipe.types.CisternCompoundRecipe;
@@ -125,7 +127,15 @@ public class CisternTileEntity extends TileEntity implements IInventory, TileEnt
         if (this.processingTime < duration) this.advanceProcessing();
         if (this.processingTime >= duration && (recipe.producesCompound() || this.canAcceptOutputs(recipe))) {
             this.activeCompound = "";
-            if (recipe.producesCompound()) this.waitingCompound = recipe.compound();
+            if (recipe.producesCompound()) {
+                this.waitingCompound = recipe.compound();
+                for (Object obj : this.worldObj.playerEntities) {
+                    if (obj instanceof EntityPlayer player
+                            && player.getDistanceSq(this.xCoord + 0.5D, this.yCoord + 0.5D, this.zCoord + 0.5D) <= 576.0D) {
+                        AchievementEventDispatcher.triggerEvent(NMAchievementEvents.CisternCompoundEvent.class, player, this.waitingCompound);
+                    }
+                }
+            }
             this.finishRecipe(recipe);
         } else if (this.ticksExisted % 20 == 0) {
             this.onInventoryChanged();

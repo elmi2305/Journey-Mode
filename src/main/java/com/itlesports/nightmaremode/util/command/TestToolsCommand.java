@@ -32,12 +32,12 @@ public final class TestToolsCommand extends CommandBase {
 
     @Override
     public boolean canCommandSenderUseCommand(ICommandSender sender) {
-        return NightmareMode.showBetaOverlay && super.canCommandSenderUseCommand(sender);
+        return NightmareMode.enableDevTools && super.canCommandSenderUseCommand(sender);
     }
 
     @Override
     public void processCommand(ICommandSender sender, String[] args) throws CommandException {
-        if (!NightmareMode.showBetaOverlay) throw new CommandException("Tester commands require the beta overlay.");
+        if (!NightmareMode.enableDevTools) throw new CommandException("Tester commands require a dev environment.");
         if (name.equals("testclearskills")) {
             if (!canCommandSenderUseCommand(sender)) throw new CommandException("commands.generic.permission");
             if (args.length != 2 || !args[0].equals("yes") || !args[1].equals("imsure")) {

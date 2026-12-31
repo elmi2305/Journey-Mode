@@ -1,6 +1,6 @@
 package com.itlesports.nightmaremode.integration.emi;
 
-import com.itlesports.nightmaremode.item.NMItems;
+import com.itlesports.nightmaremode.skill.item.ItemSkillBook;
 import com.itlesports.nightmaremode.skill.SkillHandler;
 import com.itlesports.nightmaremode.skill.SkillNet;
 import com.itlesports.nightmaremode.skill.SkillNode;
@@ -107,12 +107,11 @@ public final class EmiIconHelper {
                     Minecraft mc = Minecraft.getMinecraft();
                     if (button != 0 || mc.thePlayer == null
                             || SkillHandler.isUnlocked(mc.thePlayer, skill)
-                            || NMItems.skillBook == null
-                            || !mc.thePlayer.inventory.hasItem(NMItems.skillBook.itemID)) {
+                            || !ItemSkillBook.hasAny(mc.thePlayer)) {
                         return false;
                     }
                     SkillNet.sendSyncRequest();
-                    mc.displayGuiScreen(new GuiSkillTree(mc.currentScreen, skill));
+                    mc.displayGuiScreen(new GuiSkillTree(mc.currentScreen, skill, ItemSkillBook.highestTier(mc.thePlayer)));
                     return true;
                 }
             }).tooltip((mouseX, mouseY) -> List.of(

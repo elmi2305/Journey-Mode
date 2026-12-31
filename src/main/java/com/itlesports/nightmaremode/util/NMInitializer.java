@@ -451,10 +451,8 @@ public abstract class NMInitializer implements AchievementExt {
     }
 
     public static void manipulateAchievements(){
-
-
+        com.itlesports.nightmaremode.achievements.JourneyAchievementLayout.apply();
         finishRecipes("Achievement Edits");
-
     }
 
     private static void switchTab(Achievement acObj, AchievementTab tab){
@@ -3211,6 +3209,11 @@ public abstract class NMInitializer implements AchievementExt {
                     new ItemStack(BTWItems.bark, 1, barkType),
                     new ItemStack(BTWItems.bark, 1, barkType), NMTags.toolStringsWithCrude});
         }
+        for (com.itlesports.nightmaremode.worldgen.JourneyBiome biome : com.itlesports.nightmaremode.worldgen.JourneyBiome.values()) {
+            Item bark = biome.barkItem();
+            RecipeManager.addShapelessRecipe(new ItemStack(biome.barkBoxBlock()), new Object[]{
+                    new ItemStack(bark), new ItemStack(bark), new ItemStack(bark), NMTags.toolStringsWithCrude});
+        }
         RecipeManager.addShapelessRecipe(new ItemStack(NMItems.cupOfSap), new Object[]{NMItems.rawSap, new ItemStack(NMItems.woodCup, 1, 0)});
         RecipeManager.addShapelessRecipe(new ItemStack(NMItems.crudeStringCrafting, 1, NMItems.crudeStringCrafting.getMaxDamage() - 1), new Object[]{NMItems.driedPlantFiber,NMItems.driedPlantFiber,NMItems.driedPlantFiber, BTWTags.flowers});
         RecipeManager.addShapelessRecipe(new ItemStack(NMItems.primitiveGlue), new Object[]{NMItems.thickenedSap, BTWItems.coalDust});
@@ -3927,7 +3930,12 @@ public abstract class NMInitializer implements AchievementExt {
         RecipeManager.addShapelessRecipe(
                 new ItemStack(NMItems.skillBook),
                 new Object[]{new ItemStack(Item.leather), new ItemStack(Item.dyePowder, 1, 0), new ItemStack(NMItems.twig), new ItemStack(NMItems.driedPlantFiber)});
-
+        RecipeManager.addRecipe(new ItemStack(NMItems.masteryBook),
+                new Object[]{" D ", "DBD", " D ", 'D', BTWItems.diamondPile, 'B', NMItems.skillBook});
+        RecipeManager.addRecipe(new ItemStack(NMItems.deadzoneCodex),
+                new Object[]{" S ", "SBS", " S ", 'S', NMItems.deadzoneShard, 'B', NMItems.masteryBook});
+        RecipeManager.addRecipe(new ItemStack(NMItems.phaseCompendium),
+                new Object[]{" P ", "PBP", " P ", 'P', NMItems.phaseSteelIngot, 'B', NMItems.deadzoneCodex});
 
         SkillLockedCrafting.requireSkill(
                 RecipeManager.addShapelessRecipe(
@@ -4035,7 +4043,7 @@ public abstract class NMInitializer implements AchievementExt {
                 new Object[]{"##", Character.valueOf('#'), new ItemStack(Block.sand)});
         SkillLockedCrafting.requireSkill(
                 RecipeManager.addRecipe(
-                        new ItemStack(BTWBlocks.sandAndGravelSlab, 4, 1),
+                        new ItemStack(BTWBlocks.sandAndGravelSlab, 2, 1),
                         new Object[]{"##", Character.valueOf('#'), new ItemStack(Block.sand)}),
                 NMSkillNodes.JUMP_500);
 
@@ -4724,6 +4732,9 @@ public abstract class NMInitializer implements AchievementExt {
         SkillRecipeGates.crafting(BTWBlocks.spruceBarkBox.blockID, NMSkillNodes.BRING_BARK_16, NMSkillNodes.BRING_DRIED_PLANT_FIBER_16);
         SkillRecipeGates.crafting(BTWBlocks.birchBarkBox.blockID, NMSkillNodes.BRING_BARK_16, NMSkillNodes.BRING_DRIED_PLANT_FIBER_16);
         SkillRecipeGates.crafting(BTWBlocks.jungleBarkBox.blockID, NMSkillNodes.BRING_BARK_16, NMSkillNodes.BRING_DRIED_PLANT_FIBER_16);
+        for (com.itlesports.nightmaremode.worldgen.JourneyBiome biome : com.itlesports.nightmaremode.worldgen.JourneyBiome.values()) {
+            SkillRecipeGates.crafting(biome.barkBoxBlock().blockID, NMSkillNodes.BRING_BARK_16, NMSkillNodes.BRING_DRIED_PLANT_FIBER_16);
+        }
         SkillRecipeGates.crafting(Item.shears.itemID, NMSkillNodes.BRING_FLINT_4, NMSkillNodes.BRING_IRON_INGOT);
         SkillRecipeGates.crafting(BTWBlocks.looseDirtSlab.blockID, NMSkillNodes.JUMP_500);
 

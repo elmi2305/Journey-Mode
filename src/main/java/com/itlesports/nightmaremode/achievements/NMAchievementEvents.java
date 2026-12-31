@@ -135,5 +135,23 @@ public class NMAchievementEvents {
         }
     }
 
+    public static class PhasePortalEvent extends AchievementEventDispatcher.AchievementEvent<AchievementEvents.None> {
+        public PhasePortalEvent() {
+            super();
+        }
+    }
+
+    public static class GlassAnvilShatterEvent extends AchievementEventDispatcher.AchievementEvent<Integer> {
+        public GlassAnvilShatterEvent() {
+            super();
+        }
+    }
+
+    public static class CisternCompoundEvent extends AchievementEventDispatcher.AchievementEvent<String> {
+        public CisternCompoundEvent() {
+            super();
+        }
+    }
+
 
 }

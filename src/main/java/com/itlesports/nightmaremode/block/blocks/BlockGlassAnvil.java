@@ -38,6 +38,10 @@ public class BlockGlassAnvil extends BlockHammerAnvil {
             world.playAuxSFX(2001, x, y, z, this.blockID | world.getBlockMetadata(x, y, z) << 12);
             if (world.setBlockToAir(x, y, z)) {
                 SkillHandler.incrementGlassAnvilsBroken(player);
+                api.achievement.AchievementEventDispatcher.triggerEvent(
+                        com.itlesports.nightmaremode.achievements.NMAchievementEvents.GlassAnvilShatterEvent.class,
+                        player,
+                        SkillHandler.getPlayerData(player).glassAnvilsBroken);
             }
         }
         return true;

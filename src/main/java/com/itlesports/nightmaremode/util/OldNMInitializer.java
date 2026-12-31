@@ -203,6 +203,10 @@ public abstract class OldNMInitializer implements AchievementExt {
     }
 
     public static void manipulateAchievements(){
+        // Superseded by JourneyAchievementLayout.apply() called from NMInitializer.manipulateAchievements().
+    }
+
+    private static void oldManipulateAchievementsUnused(){
         addParent(FIND_SHAFT, NMAchievements.MORNING_SECOND_DAY);
         addParent(FIND_REEDS, NMAchievements.MORNING_SECOND_DAY);
         addParent(FIND_BONES, NMAchievements.MORNING_SECOND_DAY);

@@ -12,6 +12,7 @@ public final class FishingHabitat {
     public final float hookSourceDepth, averageSourceDepth;
     public final float descentMultiplier, rarityMultiplier;
     public final String biome;
+    public final String biomeKey;
 
     public FishingHabitat(EntityFishHook hook, boolean lava) {
         World world = hook.worldObj;
@@ -34,18 +35,52 @@ public final class FishingHabitat {
         hookSourceDepth = hookDepth;
         averageSourceDepth = total / columns.length;
         sourceDepth = (hookSourceDepth + averageSourceDepth) * 0.5F;
-        biome = world.getBiomeGenForCoords(x, z).biomeName.toLowerCase(Locale.ROOT);
-        offshore = !lava && biome.contains("ocean") ? offshore(world, x, z) : 0;
-        float habitatBonus = biome.contains("jungle") ? 30 : biome.contains("swamp") ? 10
-                : biome.contains("river") || biome.contains("taiga") || biome.contains("ice") || biome.contains("frozen") ? 20 : 0;
-        boolean ocean = !lava && biome.contains("ocean");
+        BiomeGenBase hookBiome = world.getBiomeGenForCoords(x, z);
+        biome = hookBiome.biomeName.toLowerCase(Locale.ROOT);
+        biomeKey = resolveFishingBiomeKey(world, hook, hookBiome);
+        boolean ocean = !lava && "ocean".equals(biomeKey);
+        offshore = ocean ? offshore(world, x, z) : 0;
+        float habitatBonus = switch (biomeKey) {
+            case "jungle" -> 30;
+            case "swamp" -> 10;
+            case "river", "cold" -> 20;
+            default -> 0;
+        };
         maxDepth = FishingGame.depthCap(sourceDepth, offshore, habitatBonus, ocean);
         descentMultiplier = FishingGame.deepWaterSpeed(sourceDepth, ocean);
         rarityMultiplier = FishingGame.deepWaterRarity(sourceDepth, ocean);
     }
 
+    public static String classifyBiome(BiomeGenBase biome) {
+        if (biome == null || biome.biomeName == null) return "river";
+        String name = biome.biomeName.toLowerCase(Locale.ROOT);
+        if (name.contains("ocean")) return "ocean";
+        if (name.contains("beach")) return "beach";
+        if (name.contains("swamp") || name.contains("bog")) return "swamp";
+        if (name.contains("jungle")) return "jungle";
+        if (name.contains("taiga") || name.contains("ice") || name.contains("frozen")
+                || name.contains("snow") || name.contains("glacial")) return "cold";
+        if (name.contains("desert") || name.contains("dry flats")) return "desert";
+        return "river";
+    }
+
+    private static String resolveFishingBiomeKey(World world, EntityFishHook hook, BiomeGenBase hookBiome) {
+        String key = classifyBiome(hookBiome);
+        // Rivers passing through jungles, deserts, swamps, or cold biomes inherit the angler's shore biome.
+        if ("river".equals(key) && hook.angler != null) {
+            int ax = MathHelper.floor_double(hook.angler.posX);
+            int az = MathHelper.floor_double(hook.angler.posZ);
+            String anglerKey = classifyBiome(world.getBiomeGenForCoords(ax, az));
+            if ("jungle".equals(anglerKey) || "swamp".equals(anglerKey)
+                    || "cold".equals(anglerKey) || "desert".equals(anglerKey)) {
+                return anglerKey;
+            }
+        }
+        return key;
+    }
+
     public boolean supportsGiantSquid() {
-        return biome.contains("ocean") && maxDepth >= 175
+        return "ocean".equals(biomeKey) && maxDepth >= 175
                 && offshore * 256 >= FishingTuning.GIANT_SQUID_MIN_OFFSHORE_BLOCKS;
     }
 

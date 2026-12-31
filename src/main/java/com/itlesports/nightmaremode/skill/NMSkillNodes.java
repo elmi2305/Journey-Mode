@@ -289,17 +289,13 @@ public final class NMSkillNodes {
 
     public static final SkillNode BRING_BARK_BOX_4 = deferred(bringAny(
             "bring_bark_box_4", "Forest Crates", BTWBlocks.oakBarkBox, 1, -1,
-            "Bring 4 bark boxes (any mixture of wood types).", 4, new Item[]{
-                    Item.itemsList[BTWBlocks.oakBarkBox.blockID], Item.itemsList[BTWBlocks.spruceBarkBox.blockID],
-                    Item.itemsList[BTWBlocks.birchBarkBox.blockID], Item.itemsList[BTWBlocks.jungleBarkBox.blockID]},
+            "Bring 4 bark boxes (any mixture of wood types).", 4, allBarkBoxes(),
             "Unlocks Additional Recipes. +4% twig drop chance.", SkillRewardActions.addTwigDropChance(0.04F), MINING, false),
             () -> NMSkillNodes.BRING_BARK_16, () -> NMSkillNodes.BRING_DRIED_PLANT_FIBER_16);
 
     public static final SkillNode BRING_BARK_BOX_16 = deferred(bringAny(
             "bring_bark_box_16", "A Place for Everything", BTWBlocks.oakBarkBox, -1, 0,
-            "Bring 16 bark boxes (any mixture of wood types).", 16, new Item[]{
-                    Item.itemsList[BTWBlocks.oakBarkBox.blockID], Item.itemsList[BTWBlocks.spruceBarkBox.blockID],
-                    Item.itemsList[BTWBlocks.birchBarkBox.blockID], Item.itemsList[BTWBlocks.jungleBarkBox.blockID]},
+            "Bring 16 bark boxes (any mixture of wood types).", 16, allBarkBoxes(),
             "Unlocks Additional Recipes. +2% twig drop chance. +1 hotbar slot.", combine(SkillRewardActions.addTwigDropChance(0.02F), SkillRewardActions.addHotbarSlots(1)), MINING, false),
             () -> NMSkillNodes.BRING_BARK_BOX_4, () -> NMSkillNodes.BRING_SUGAR_CANE_16);
 
@@ -1549,13 +1545,13 @@ public final class NMSkillNodes {
             HUSBANDRY, false),
             () -> NMSkillNodes.BRING_SAWDUST_16);
 
-    public static final SkillNode BRING_BARK_16 = bring(
+    public static final SkillNode BRING_BARK_16 = bringAny(
             "bark_64",
             "Bark Bundling",
             BTWItems.bark,
             2, 0,
             "Bring 16 bark.",
-            BTWItems.bark.itemID, 0, false, 16,
+            16, allBarks(),
             "Unlocks Additional Recipes. +1% plant-fiber chance from tall grass.", SkillRewardActions.addTallGrassPlantFiberChance(0.01F),
             HUSBANDRY, false);
 
@@ -6151,21 +6147,6 @@ public final class NMSkillNodes {
             "+2% carcass harvesting speed.", SkillRewardActions.addCarcassHarvestSpeed(0.02F), HUSBANDRY, false),
             () -> NMSkillNodes.BRING_BONE_FISH_HOOK_8);
 
-    static {
-        for (PendingParents pending : PENDING_PARENTS) {
-            SkillNode[] parents = new SkillNode[pending.parents.length];
-            for (int i = 0; i < pending.parents.length; i++) {
-                parents[i] = pending.parents[i].get();
-                if (parents[i] == null) {
-                    throw new IllegalStateException("Unresolved parent for skill " + pending.node.id);
-                }
-            }
-            pending.node.parents = parents;
-        }
-        PENDING_PARENTS.clear();
-        addMissingParents();
-    }
-
     /**
      * Post-initialization prerequisite pass. Use SkillNode.addParents() here for
      * every new cross-tab or forward-reference parent relationship.
@@ -6792,7 +6773,46 @@ public final class NMSkillNodes {
                 NMItems.sunfish, NMItems.stonefish, NMItems.lionfish};
     }
 
+    private static Item[] allBarkBoxes() {
+        com.itlesports.nightmaremode.worldgen.JourneyBiome[] biomes = com.itlesports.nightmaremode.worldgen.JourneyBiome.values();
+        Item[] items = new Item[4 + biomes.length];
+        items[0] = Item.itemsList[BTWBlocks.oakBarkBox.blockID];
+        items[1] = Item.itemsList[BTWBlocks.spruceBarkBox.blockID];
+        items[2] = Item.itemsList[BTWBlocks.birchBarkBox.blockID];
+        items[3] = Item.itemsList[BTWBlocks.jungleBarkBox.blockID];
+        for (int i = 0; i < biomes.length; i++) {
+            items[4 + i] = Item.itemsList[biomes[i].barkBoxBlock().blockID];
+        }
+        return items;
+    }
+
+    private static Item[] allBarks() {
+        com.itlesports.nightmaremode.worldgen.JourneyBiome[] biomes = com.itlesports.nightmaremode.worldgen.JourneyBiome.values();
+        Item[] items = new Item[1 + biomes.length];
+        items[0] = BTWItems.bark;
+        for (int i = 0; i < biomes.length; i++) {
+            items[1 + i] = biomes[i].barkItem();
+        }
+        return items;
+    }
+
     private static ResourceLocation loc(String path) {
         return new ResourceLocation(NMFields.modID, "skill/" + path);
+    }
+
+    // Must remain after all static SkillNode declarations so every deferred() entry is resolved.
+    static {
+        for (PendingParents pending : PENDING_PARENTS) {
+            SkillNode[] parents = new SkillNode[pending.parents.length];
+            for (int i = 0; i < pending.parents.length; i++) {
+                parents[i] = pending.parents[i].get();
+                if (parents[i] == null) {
+                    throw new IllegalStateException("Unresolved parent for skill " + pending.node.id);
+                }
+            }
+            pending.node.parents = parents;
+        }
+        PENDING_PARENTS.clear();
+        addMissingParents();
     }
 }

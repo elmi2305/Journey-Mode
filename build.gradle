@@ -39,6 +39,26 @@ loom {
 	addMinecraftJarProcessor(
 			BTWJarReplacer, "BTWJarReplacer", projectDir.toString()
 	)
+	runs {
+		exportSkillLayouts {
+			client()
+			name = "Export Skill Layouts"
+			vmArg "-Djm.exportSkillLayouts=true"
+			vmArg "-Djava.awt.headless=true"
+			vmArg "-Djm.repoRoot=${projectDir.absolutePath}"
+			['jm.skillBranch', 'jm.skillMode', 'jm.skillOutDir'].each { key ->
+				def value = System.getProperty(key) ?: project.findProperty(key)
+				if (value) vmArg "-D${key}=${value}"
+			}
+		}
+		verifyAchievements {
+			client()
+			name = "Verify Achievements"
+			vmArg "-Djm.verifyAchievements=true"
+			vmArg "-Djava.awt.headless=true"
+			vmArg "-Djm.repoRoot=${projectDir.absolutePath}"
+		}
+	}
 }
 
 def lwjglVersion = System.getProperty("os.name").toLowerCase().contains("mac") ? "2.9.1" : "2.9.0"
@@ -110,6 +130,22 @@ jar {
 loom {
 	sourceCompatibility = JavaVersion.VERSION_17
 	targetCompatibility = JavaVersion.VERSION_17
+}
+
+tasks.register('exportSkillLayouts') {
+	group = 'verification'
+	description = 'Render Skill Book pages and layout metrics from the initialized skill registry.'
+	dependsOn tasks.named('runExportSkillLayouts')
+}
+
+tasks.register('verifyAchievements') {
+	group = 'verification'
+	description = 'Boots headless server through full achievement initialization and validates layout, translations, and graph integrity.'
+	dependsOn tasks.named('runVerifyAchievements')
+}
+
+tasks.named('check') {
+	dependsOn tasks.named('verifyAchievements')
 }
 
 tasks.register('copyBtwJar', Copy) {

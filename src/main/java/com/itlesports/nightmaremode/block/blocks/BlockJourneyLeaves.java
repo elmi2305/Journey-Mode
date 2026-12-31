@@ -19,16 +19,6 @@ public final class BlockJourneyLeaves extends BlockLeaves {
     @Override public String getModId() { return NMFields.modID; }
 
     @Override
-    public int idDropped(int metadata, Random random, int fortune) {
-        return 0;
-    }
-
-    @Override
-    public void dropBlockAsItemWithChance(World world, int x, int y, int z, int metadata, float chance, int fortune) {
-        // btw leaves emit a sapling directly, even if idDropped returns zero.
-    }
-
-    @Override
     public int onBlockPlaced(World world, int x, int y, int z, int side, float hitX, float hitY,
                              float hitZ, int metadata) {
         return 4;

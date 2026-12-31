@@ -147,6 +147,8 @@ public class NMTags {
         for (JourneyBiome biome : JourneyBiome.values()) {
             Block log = biome.logBlock();
             if (!BTWTags.logs.test(new ItemStack(log))) BTWTags.logs.add(log);
+            Block barkBox = biome.barkBoxBlock();
+            if (!BTWTags.barkBoxes.test(new ItemStack(barkBox))) BTWTags.barkBoxes.add(barkBox);
         }
     }
 }

@@ -11,6 +11,7 @@ import com.itlesports.nightmaremode.util.interfaces.NetherPortalRespawnPlayer;
 import net.minecraft.src.NBTTagCompound;
 import com.itlesports.nightmaremode.util.NetherItemHelper;
 import com.itlesports.nightmaremode.item.NMItems;
+import com.itlesports.nightmaremode.skill.item.ItemSkillBook;
 import com.itlesports.nightmaremode.util.interfaces.EntityPlayerExt;
 import com.itlesports.nightmaremode.util.interfaces.FoodStatsExt;
 import com.itlesports.nightmaremode.world.JourneyProfile;
@@ -103,11 +104,19 @@ public class ServerConfigurationManagerMixin {
         EntityPlayerMP respawned = cir.getReturnValue();
         if (com.itlesports.nightmaremode.util.NMUtils.getWorldProgress() != NMFields.PREHARDMODE
                 && !com.itlesports.nightmaremode.world.BalanceProfile.isCombatEasy()) {
+            // clonePlayer may already have retained and relocated these. Match each copy once.
+            ItemStack[] retained = respawned.inventory.mainInventory.clone();
+            books:
             for (ItemStack stack : oldPlayer.inventory.mainInventory) {
-                if (stack != null && stack.itemID == NMItems.skillBook.itemID) {
-                    ItemStack retained = stack.copy();
-                    if (!respawned.inventory.addItemStackToInventory(retained)) respawned.dropPlayerItem(retained);
+                if (!ItemSkillBook.isSkillBook(stack)) continue;
+                for (int slot = 0; slot < retained.length; slot++) {
+                    if (ItemStack.areItemStacksEqual(stack, retained[slot])) {
+                        retained[slot] = null;
+                        continue books;
+                    }
                 }
+                ItemStack missing = stack.copy();
+                if (!respawned.inventory.addItemStackToInventory(missing)) respawned.dropPlayerItem(missing);
             }
         }
         com.itlesports.nightmaremode.util.NMInventoryLocks.relocateSkillBooks(respawned);

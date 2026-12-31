@@ -14,6 +14,7 @@ import com.itlesports.nightmaremode.item.items.bloodItems.*;
 import com.itlesports.nightmaremode.item.items.template.*;
 import com.itlesports.nightmaremode.mixin.interfaces.ItemAccessor;
 import com.itlesports.nightmaremode.skill.item.ItemSkillBook;
+import com.itlesports.nightmaremode.skill.item.SkillBookTier;
 import com.itlesports.nightmaremode.util.AutoAnvilUpgrade;
 import com.itlesports.nightmaremode.util.NMFields;
 import net.minecraft.src.*;
@@ -286,6 +287,9 @@ public class NMItems {
     public static Item driedPlantFiber;
     public static Item crudeBedroll;
     public static Item skillBook;
+    public static Item masteryBook;
+    public static Item deadzoneCodex;
+    public static Item phaseCompendium;
     public static Item grassSeeds;
     public static FoodItem mash;
     public static FoodItem dandelionMush;
@@ -763,7 +767,10 @@ public class NMItems {
         plantFiber.setfurnaceburntime(6);
         driedPlantFiber.setfurnaceburntime(10);
         crudeBedroll = new ItemCrudeBedroll(3462, NMFields.BLOCK_CRUDE_BEDROLL);
-        skillBook = new ItemSkillBook(2655).setUnlocalizedName("ifhySkillBook").setTextureName("nightmare:ifhySkillBook");
+        skillBook = new ItemSkillBook(2655, SkillBookTier.BASIC).setUnlocalizedName("ifhySkillBook").setTextureName("nightmare:ifhySkillBook");
+        masteryBook = new ItemSkillBook(4874, SkillBookTier.MASTERY).setUnlocalizedName("ifhyMasteryBook").setTextureName("nightmare:ifhyMasteryBook");
+        deadzoneCodex = new ItemSkillBook(4875, SkillBookTier.DEADZONE).setUnlocalizedName("ifhyDeadzoneCodex").setTextureName("nightmare:ifhyDeadzoneCodex");
+        phaseCompendium = new ItemSkillBook(4876, SkillBookTier.PHASE).setUnlocalizedName("ifhyPhaseCompendium").setTextureName("nightmare:ifhyPhaseCompendium");
         grassSeeds = new ItemGrassSeeds(2776).setMaxStackSize(16).setUnlocalizedName("ifhyGrassSeeds").setTextureName("nightmare:ifhyGrassSeeds").setCreativeTab(CreativeTabs.tabFood);
         mash = (FoodItem) new NMFoodItem(2777, 2, 0f, false, "ifhyMash", false)
                 .setPotionEffect(Potion.poison.id, 15, 0, 0.05f)

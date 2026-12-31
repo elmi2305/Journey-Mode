@@ -93,8 +93,11 @@ public final class PhasePortalManager {
             if (entity.worldObj instanceof WorldServer serverWorld)
                 serverWorld.theChunkProviderServer.loadChunk(target.x >> 4, target.z >> 4);
             entity.setLocationAndAngles(x, y, z, entity.rotationYaw, entity.rotationPitch);
-            if (entity instanceof EntityPlayerMP player)
+            if (entity instanceof EntityPlayerMP player) {
                 player.playerNetServerHandler.setPlayerLocation(x, y, z, player.rotationYaw, player.rotationPitch);
+                api.achievement.AchievementEventDispatcher.triggerEvent(
+                        com.itlesports.nightmaremode.achievements.NMAchievementEvents.PhasePortalEvent.class, player);
+            }
             return;
         }
         MinecraftServer server = MinecraftServer.getServer();
@@ -104,6 +107,10 @@ public final class PhasePortalManager {
         TRANSFER_TARGET.set(target);
         try {
             entity.travelToDimension(target.dimension);
+            if (entity instanceof EntityPlayerMP player) {
+                api.achievement.AchievementEventDispatcher.triggerEvent(
+                        com.itlesports.nightmaremode.achievements.NMAchievementEvents.PhasePortalEvent.class, player);
+            }
         } finally {
             if (previousTarget == null) TRANSFER_TARGET.remove();
             else TRANSFER_TARGET.set(previousTarget);

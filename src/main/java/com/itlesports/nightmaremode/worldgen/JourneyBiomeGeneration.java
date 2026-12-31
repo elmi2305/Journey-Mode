@@ -5,6 +5,7 @@ import com.itlesports.nightmaremode.block.blocks.BlockJourneyFlower;
 import net.minecraft.src.BiomeGenBase;
 import net.minecraft.src.Block;
 import net.minecraft.src.World;
+import net.minecraft.src.WorldGenLakes;
 import net.minecraft.src.WorldGenMinable;
 
 import java.util.Random;
@@ -100,8 +101,30 @@ public final class JourneyBiomeGeneration {
             growTree(world, random, biome, x, world.getTopSolidOrLiquidBlock(x, z), z);
         }
 
-        JourneyBiome center = JourneyBiome.at(world.getBiomeGenForCoords(baseX + 8, baseZ + 8));
-        if (center != null) generateOres(world, chunkX, chunkZ, true);
+        BiomeGenBase centerBiome = world.getBiomeGenForCoords(baseX + 8, baseZ + 8);
+        JourneyBiome center = JourneyBiome.at(centerBiome);
+        if (center != null) {
+            generateOres(world, chunkX, chunkZ, true);
+            if ((center == JourneyBiome.MISTY_JUNGLE || center == JourneyBiome.BOG
+                    || center == JourneyBiome.SNOWY_VALLEY || center == JourneyBiome.DRY_FLATS)
+                    && random.nextInt(6) == 0) {
+                int lx = baseX + 4 + random.nextInt(8);
+                int lz = baseZ + 4 + random.nextInt(8);
+                int ly = world.getTopSolidOrLiquidBlock(lx, lz);
+                if (ly >= 62 && ly < 96) {
+                    new WorldGenLakes(Block.waterStill.blockID).generate(world, random, lx, ly - 1, lz);
+                }
+            }
+        } else if ((centerBiome == BiomeGenBase.desert || centerBiome == BiomeGenBase.desertHills)
+                && OverworldTierHelper.getRegion(world, baseX + 8, baseZ + 8) == OverworldTierHelper.Region.INNER
+                && random.nextInt(12) == 0) {
+            int lx = baseX + 4 + random.nextInt(8);
+            int lz = baseZ + 4 + random.nextInt(8);
+            int ly = world.getTopSolidOrLiquidBlock(lx, lz);
+            if (ly >= 62 && ly < 92) {
+                new WorldGenLakes(Block.waterStill.blockID).generate(world, random, lx, ly - 1, lz);
+            }
+        }
         if (center == JourneyBiome.CHALK_HILLS) {
             generatePlatinum(world, random, baseX, baseZ);
         }

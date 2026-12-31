@@ -10,54 +10,43 @@ import com.itlesports.nightmaremode.skill.WorldSkillData;
 import com.itlesports.nightmaremode.util.NMFields;
 import com.itlesports.nightmaremode.util.NMUtils;
 import btw.community.nightmaremode.NightmareMode;
-import net.minecraft.src.GuiScreen;
 import net.minecraft.src.Item;
 import net.minecraft.src.ItemStack;
 import net.minecraft.src.RenderHelper;
 import net.minecraft.src.RenderItem;
-import net.minecraft.src.ResourceLocation;
-import net.minecraft.src.Tessellator;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
-import org.lwjgl.opengl.GL11;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-public class GuiSkillStats extends GuiScreen {
-    private static final int PANE_WIDTH = 320;
-    private static final int PANE_HEIGHT = 220;
+public class GuiSkillStats extends GuiSkillBook {
     private static final SkillTreeData DEFAULT_PLAYER_STATS = new SkillTreeData();
-    private static final ResourceLocation BORDER_TEXTURE = new ResourceLocation(NMFields.modID, "textures/gui/skill/border.png");
-    private static final ResourceLocation BACKGROUND_TEXTURE = new ResourceLocation(NMFields.modID, "textures/gui/skill/background.png");
-    private static final ResourceLocation TAB_OUTLINE_TEXTURE = new ResourceLocation(NMFields.modID, "textures/gui/skill/tab_outline.png");
     private final GuiSkillTree parent;
     private int scroll;
 
     public GuiSkillStats(GuiSkillTree parent) {
+        super(parent.tier);
+        this.theme = parent.theme;
         this.parent = parent;
     }
 
     @Override
     public void initGui() {
+        super.initGui();
         if (this.mc.thePlayer != null) SkillNet.sendSyncRequest();
     }
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         this.drawDefaultBackground();
-        int left = (this.width - PANE_WIDTH) / 2;
-        int top = (this.height - PANE_HEIGHT) / 2;
-        GL11.glColor4f(1, 1, 1, 1);
-        this.mc.renderEngine.bindTexture(BACKGROUND_TEXTURE);
-        this.drawFullTexturedRect(left, top + 23, PANE_WIDTH - 12, PANE_HEIGHT - 28);
-        this.mc.renderEngine.bindTexture(BORDER_TEXTURE);
-        this.drawFullTexturedRect(left - 4, top + 18, PANE_WIDTH + 8, PANE_HEIGHT - 14);
+        int left = paneLeft, top = paneTop;
+        drawBookFrame(10);
         this.drawTabs(left, top, mouseX, mouseY);
-        drawRect(left + 14, top + 34, left + 306, top + 210, 0x960A101B);
-        this.fontRenderer.drawStringWithShadow("Statistics", left + 22, top + 40, 0xE7E7E7);
-        drawRect(left + 20, top + 53, left + 299, top + 54, 0xA0BEC5C8);
+        drawRect(left + 14, top + 34, left + paneWidth - 14, top + paneHeight - 10, 0xAC0A101B);
+        this.fontRenderer.drawStringWithShadow("Statistics", left + 22, top + 40, theme.controls.text());
+        drawRect(left + 20, top + 53, left + paneWidth - 21, top + 54, theme.frame.rim());
 
         if (this.mc.thePlayer == null || this.mc.theWorld == null) return;
         SkillTreeData data = SkillHandler.getPlayerData(this.mc.thePlayer);
@@ -142,17 +131,25 @@ public class GuiSkillStats extends GuiScreen {
         }
         if (lines.isEmpty()) lines.add("No statistics recorded yet");
 
-        int visible = 15;
+        for (int i = lines.size() - 1; i >= 0; --i) {
+            String line = lines.get(i);
+            if (fontRenderer.getStringWidth(line) > paneWidth - 46) {
+                lines.remove(i);
+                lines.addAll(i, fontRenderer.listFormattedStringToWidth(line, paneWidth - 46));
+            }
+        }
+        int visible = Math.max(1, (paneHeight - 85) / 9);
         this.scroll = Math.max(0, Math.min(this.scroll, Math.max(0, lines.size() - visible)));
         for (int i = 0; i < visible && i + this.scroll < lines.size(); ++i) {
             String line = lines.get(i + this.scroll);
             boolean heading = line.equals(line.toUpperCase(java.util.Locale.ROOT)) && !line.contains(":");
-            this.fontRenderer.drawStringWithShadow(line, left + 23, top + 59 + i * 9,
-                    heading ? 0xE1D6AC : 0xE2E8ED);
+            this.fontRenderer.drawStringWithShadow(line,
+                    left + 23, top + 59 + i * 9, heading ? theme.frame.highlight() : theme.controls.text());
         }
-        this.fontRenderer.drawStringWithShadow("Scroll for more", left + 23, top + 199, 0xB6BCC0);
-        this.fontRenderer.drawStringWithShadow((this.scroll + 1) + "-" + Math.min(lines.size(), this.scroll + visible)
-                + " / " + lines.size(), left + 252, top + 199, 0xB6BCC0);
+        int footer = top + paneHeight - 21;
+        if (lines.size() > visible) fontRenderer.drawStringWithShadow("Scroll for more", left + 23, footer, 0xB6BCC0);
+        String range = (scroll + 1) + "-" + Math.min(lines.size(), scroll + visible) + " / " + lines.size();
+        fontRenderer.drawStringWithShadow(range, left + paneWidth - 23 - fontRenderer.getStringWidth(range), footer, 0xB6BCC0);
     }
 
     private void drawTabs(int left, int top, int mouseX, int mouseY) {
@@ -160,30 +157,16 @@ public class GuiSkillStats extends GuiScreen {
         for (SkillBranch branch : SkillRegistry.getBranches()) {
             int x = left + 12 + branch.getIndex() * 30;
             int y = top - 7;
-            GL11.glColor4f(.65f, .65f, .65f, 1);
-            this.mc.renderEngine.bindTexture(TAB_OUTLINE_TEXTURE);
-            this.drawFullTexturedRect(x, y, 26, 26);
-            GL11.glColor4f(1, 1, 1, 1);
+            drawTab(x, y, false, false);
             RenderHelper.enableGUIStandardItemLighting();
             renderer.renderItemAndEffectIntoGUI(this.fontRenderer, this.mc.renderEngine, branch.getIcon(), x + 5, y + 5);
             RenderHelper.disableStandardItemLighting();
         }
         int x = left + 12 + SkillRegistry.getBranches().size() * 30;
-        this.mc.renderEngine.bindTexture(TAB_OUTLINE_TEXTURE);
-        this.drawFullTexturedRect(x, top - 7, 26, 26);
+        drawTab(x, top - 7, true, false);
         RenderHelper.enableGUIStandardItemLighting();
         renderer.renderItemAndEffectIntoGUI(this.fontRenderer, this.mc.renderEngine, new ItemStack(Item.paper), x + 5, top - 2);
         RenderHelper.disableStandardItemLighting();
-    }
-
-    private void drawFullTexturedRect(int x, int y, int width, int height) {
-        Tessellator t = Tessellator.instance;
-        t.startDrawingQuads();
-        t.addVertexWithUV(x, y + height, this.zLevel, 0, 1);
-        t.addVertexWithUV(x + width, y + height, this.zLevel, 1, 1);
-        t.addVertexWithUV(x + width, y, this.zLevel, 1, 0);
-        t.addVertexWithUV(x, y, this.zLevel, 0, 0);
-        t.draw();
     }
 
     private static String progress(String name, int count, int required, boolean unlocked) {
@@ -245,6 +228,7 @@ public class GuiSkillStats extends GuiScreen {
         add(lines, "Extra hotbar slots", data.extraHotbarSlots);
         add(lines, "Permanent XP hotbar slots", data.permanentXpHotbarSlots);
         if (data.secondInventoryRowUnlocked) lines.add("Second inventory row: permanent");
+        if (data.thirdInventoryRowUnlocked) lines.add("Third inventory row: permanent");
         add(lines, "Bonus coal dust per ore (pickaxe)", data.coalDustDropBonus);
         add(lines, "Bonus iron dust per ore (pickaxe)", data.ironDustDropBonus);
         addPercentBonus(lines, "Iron pile drop chance", data.ironPileChanceBonus + world.globalIronPileChanceBonus);
@@ -303,8 +287,7 @@ public class GuiSkillStats extends GuiScreen {
 
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int button) {
-        int left = (this.width - PANE_WIDTH) / 2;
-        int top = (this.height - PANE_HEIGHT) / 2;
+        int left = paneLeft, top = paneTop;
         if (button == 0 && mouseY >= top - 7 && mouseY < top + 19) {
             for (SkillBranch branch : SkillRegistry.getBranches()) {
                 int x = left + 12 + branch.getIndex() * 30;
