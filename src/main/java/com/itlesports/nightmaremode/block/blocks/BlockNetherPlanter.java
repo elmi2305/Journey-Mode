@@ -27,8 +27,8 @@ public class BlockNetherPlanter extends PlanterBlockSoil {
     @Environment(EnvType.CLIENT)
     public void registerIcons(IconRegister register) {
         super.registerIcons(register);
-        this.iconTopWet = register.registerIcon("nightmare:ifhyNetherFarmlandWet");
-        this.iconTopDry = register.registerIcon("nightmare:ifhyNetherFarmlandDry");
+        this.iconTopWet = register.registerIcon("nightmare:ifhyNetherPlanterTopWet");
+        this.iconTopDry = register.registerIcon("nightmare:ifhyNetherPlanterTopDry");
     }
 
     @Override

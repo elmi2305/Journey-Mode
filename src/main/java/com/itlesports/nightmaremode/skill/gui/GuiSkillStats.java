@@ -1,5 +1,6 @@
 package com.itlesports.nightmaremode.skill.gui;
 
+import com.itlesports.nightmaremode.item.NMItems;
 import com.itlesports.nightmaremode.skill.SkillHandler;
 import com.itlesports.nightmaremode.skill.SkillBranch;
 import com.itlesports.nightmaremode.skill.SkillNet;
@@ -7,6 +8,7 @@ import com.itlesports.nightmaremode.skill.SkillRegistry;
 import com.itlesports.nightmaremode.skill.SkillRewardActions;
 import com.itlesports.nightmaremode.skill.SkillTreeData;
 import com.itlesports.nightmaremode.skill.WorldSkillData;
+import com.itlesports.nightmaremode.skill.item.SkillBookTier;
 import com.itlesports.nightmaremode.util.NMFields;
 import com.itlesports.nightmaremode.util.NMUtils;
 import btw.community.nightmaremode.NightmareMode;
@@ -162,7 +164,14 @@ public class GuiSkillStats extends GuiSkillBook {
             renderer.renderItemAndEffectIntoGUI(this.fontRenderer, this.mc.renderEngine, branch.getIcon(), x + 5, y + 5);
             RenderHelper.disableStandardItemLighting();
         }
-        int x = left + 12 + SkillRegistry.getBranches().size() * 30;
+        if (tier == SkillBookTier.PHASE) {
+            int ux = left + 12 + SkillRegistry.getBranches().size() * 30;
+            drawTab(ux, top - 7, false, false);
+            RenderHelper.enableGUIStandardItemLighting();
+            renderer.renderItemAndEffectIntoGUI(this.fontRenderer, this.mc.renderEngine, new ItemStack(NMItems.phaseSteelIngot), ux + 5, top - 2);
+            RenderHelper.disableStandardItemLighting();
+        }
+        int x = left + 12 + (SkillRegistry.getBranches().size() + (tier == SkillBookTier.PHASE ? 1 : 0)) * 30;
         drawTab(x, top - 7, true, false);
         RenderHelper.enableGUIStandardItemLighting();
         renderer.renderItemAndEffectIntoGUI(this.fontRenderer, this.mc.renderEngine, new ItemStack(Item.paper), x + 5, top - 2);
@@ -293,6 +302,14 @@ public class GuiSkillStats extends GuiSkillBook {
                 int x = left + 12 + branch.getIndex() * 30;
                 if (mouseX >= x && mouseX < x + 26) {
                     this.parent.selectBranch(branch.getIndex());
+                    this.mc.displayGuiScreen(this.parent);
+                    return;
+                }
+            }
+            if (tier == SkillBookTier.PHASE) {
+                int ux = left + 12 + SkillRegistry.getBranches().size() * 30;
+                if (mouseX >= ux && mouseX < ux + 26) {
+                    this.parent.selectUnified();
                     this.mc.displayGuiScreen(this.parent);
                     return;
                 }

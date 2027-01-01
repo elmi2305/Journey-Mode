@@ -1,6 +1,7 @@
 package com.itlesports.nightmaremode.skill.gui;
 
 import btw.community.nightmaremode.NightmareMode;
+import com.itlesports.nightmaremode.item.NMItems;
 import com.itlesports.nightmaremode.skill.SkillBranch;
 import com.itlesports.nightmaremode.skill.SkillHandler;
 import com.itlesports.nightmaremode.skill.SkillNet;
@@ -25,7 +26,9 @@ import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -33,6 +36,7 @@ public class GuiSkillTree extends GuiSkillBook {
     private static final int BASIC_FOOTER = 14;
     private static final int UPGRADED_FOOTER = 25;
     private static final int HALF_NODE = 11;
+    private static final int UNIFIED_TAB = -1;
     private static final int[] BRANCH_COLORS = {0xFF74C9FA, 0xFF8CDF75, 0xFFD091FA, 0xFFFFD269, 0xFFFF827B};
     private int viewWidth, viewHeight;
     private static int lastBranchIndex;
@@ -41,6 +45,7 @@ public class GuiSkillTree extends GuiSkillBook {
     private final SkillLayoutEngine layouts = new SkillLayoutEngine();
     private final SkillBookSettings settings = new SkillBookSettings();
     private final SkillCamera camera;
+    private List<SkillNode> unifiedNodes;
     private int branchIndex;
     private long lastFrame;
     private boolean editingSearch;
@@ -51,6 +56,7 @@ public class GuiSkillTree extends GuiSkillBook {
     private boolean dragging;
     private boolean movedWhileDragging;
     private SkillBranch hoveredBranch;
+    private boolean hoveredUnified;
     private boolean hoveredStats;
     private int hoveredJournal = -1;
     private SkillNode hoveredNode;
@@ -79,13 +85,40 @@ public class GuiSkillTree extends GuiSkillBook {
         theme = settings.themeFor(tier);
         this.parentScreen = parentScreen;
         this.ignoreOpeningMouseRelease = parentScreen != null;
-        this.branchIndex = lastBranchIndex;
-        boolean restore = lastCamera != null && lastMode == effectiveMode();
+        this.branchIndex = lastBranchIndex == UNIFIED_TAB && !hasUnifiedTab() ? 0 : lastBranchIndex;
+        boolean restore = lastCamera != null && lastMode == effectiveMode()
+                && (lastBranchIndex != UNIFIED_TAB || hasUnifiedTab());
         camera = restore ? lastCamera.snapshot() : new SkillCamera();
-        if (!restore && getBranch() != null) camera.reset(layout());
+        if (!restore && hasActiveMap()) camera.reset(layout());
         if (node != null) {
             this.focusNode(node);
         }
+    }
+
+    private boolean hasUnifiedTab() {
+        return tier == SkillBookTier.PHASE;
+    }
+
+    private boolean isUnifiedTab() {
+        return hasUnifiedTab() && branchIndex == UNIFIED_TAB;
+    }
+
+    private boolean hasActiveMap() {
+        return isUnifiedTab() || getBranch() != null;
+    }
+
+    private List<SkillNode> activeNodes() {
+        if (isUnifiedTab()) {
+            if (unifiedNodes == null) {
+                unifiedNodes = new ArrayList<>();
+                for (SkillBranch branch : SkillRegistry.getBranches()) {
+                    unifiedNodes.addAll(branch.getNodes());
+                }
+            }
+            return unifiedNodes;
+        }
+        SkillBranch branch = getBranch();
+        return branch == null ? List.of() : branch.getNodes();
     }
 
     private int footerHeight() {
@@ -109,13 +142,14 @@ public class GuiSkillTree extends GuiSkillBook {
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         this.hoveredBranch = null;
+        this.hoveredUnified = false;
         this.hoveredStats = false;
         this.hoveredJournal = -1;
         this.hoveredNode = null;
         this.drawDefaultBackground();
         long now = System.nanoTime();
         SkillLayout activeLayout = null;
-        if (getBranch() != null) {
+        if (hasActiveMap()) {
             activeLayout = layout();
             camera.advance(activeLayout, Math.min(0.05, (now - lastFrame) * 1e-9));
             handleDragging(mouseX, mouseY);
@@ -142,6 +176,8 @@ public class GuiSkillTree extends GuiSkillBook {
                 this.drawTooltip(JourneyJournals.title(this.hoveredJournal), mouseX, mouseY);
             } else if (this.hoveredBranch != null) {
                 this.drawTooltip(this.hoveredBranch.getName(), mouseX, mouseY);
+            } else if (this.hoveredUnified) {
+                this.drawTooltip("All Skills", mouseX, mouseY);
             } else if (this.hoveredStats) {
                 this.drawTooltip("Statistics", mouseX, mouseY);
             }
@@ -150,7 +186,9 @@ public class GuiSkillTree extends GuiSkillBook {
     }
 
     private SkillLayout layout() {
-        return layouts.layout(getBranch(), effectiveMode());
+        return isUnifiedTab()
+                ? layouts.layoutAll(activeNodes(), effectiveMode())
+                : layouts.layout(getBranch(), effectiveMode());
     }
 
     private int viewLeft() { return paneLeft + VIEW_INSET; }
@@ -164,7 +202,7 @@ public class GuiSkillTree extends GuiSkillBook {
     public void handleMouseInput() {
         super.handleMouseInput();
         int wheel = Mouse.getEventDWheel();
-        if (wheel == 0 || getBranch() == null) return;
+        if (wheel == 0 || !hasActiveMap()) return;
         int x = Mouse.getEventX() * width / mc.displayWidth;
         int y = height - Mouse.getEventY() * height / mc.displayHeight - 1;
         if (inView(x, y)) {
@@ -183,12 +221,20 @@ public class GuiSkillTree extends GuiSkillBook {
         lastMouseY = mouseY;
     }
 
+    private int unifiedTabX(int left) {
+        return left + 12 + SkillRegistry.getBranches().size() * 30;
+    }
+
+    private int statsTabX(int left) {
+        return left + 12 + (SkillRegistry.getBranches().size() + (hasUnifiedTab() ? 1 : 0)) * 30;
+    }
+
     private void drawTabs(int left, int top, int mouseX, int mouseY) {
         RenderItem renderItem = new RenderItem();
         for (SkillBranch branch : SkillRegistry.getBranches()) {
             int x = left + 12 + branch.getIndex() * 30;
             int y = top - 7;
-            boolean selected = branch.getIndex() == this.branchIndex;
+            boolean selected = !isUnifiedTab() && branch.getIndex() == this.branchIndex;
             drawTab(x, y, selected, false);
             RenderHelper.enableGUIStandardItemLighting();
             renderItem.renderItemAndEffectIntoGUI(this.fontRenderer, this.mc.renderEngine, branch.getIcon(), x + 5, y + 5);
@@ -202,8 +248,24 @@ public class GuiSkillTree extends GuiSkillBook {
                 this.hoveredBranch = branch;
             }
         }
-        int x = left + 12 + SkillRegistry.getBranches().size() * 30;
         int y = top - 7;
+        if (hasUnifiedTab()) {
+            int ux = unifiedTabX(left);
+            drawTab(ux, y, isUnifiedTab(), false);
+            RenderHelper.enableGUIStandardItemLighting();
+            renderItem.renderItemAndEffectIntoGUI(this.fontRenderer, this.mc.renderEngine,
+                    new net.minecraft.src.ItemStack(NMItems.phaseSteelIngot), ux + 5, y + 5);
+            RenderHelper.disableStandardItemLighting();
+            if (settings.showCrossBranchPips) {
+                GL11.glDisable(GL11.GL_DEPTH_TEST);
+                for (int i = 0; i < BRANCH_COLORS.length; i++) {
+                    drawRect(ux + 8 + i * 2, y + 21, ux + 10 + i * 2, y + 23, BRANCH_COLORS[i]);
+                }
+                GL11.glEnable(GL11.GL_DEPTH_TEST);
+            }
+            this.hoveredUnified = mouseX >= ux && mouseX < ux + 26 && mouseY >= y && mouseY < y + 26;
+        }
+        int x = statsTabX(left);
         drawTab(x, y, false, false);
         RenderHelper.enableGUIStandardItemLighting();
         renderItem.renderItemAndEffectIntoGUI(this.fontRenderer, this.mc.renderEngine,
@@ -232,8 +294,8 @@ public class GuiSkillTree extends GuiSkillBook {
     }
 
     private void drawMap(int left, int top, int mouseX, int mouseY) {
-        SkillBranch branch = getBranch();
-        if (branch == null) return;
+        if (!hasActiveMap()) return;
+        List<SkillNode> nodes = activeNodes();
         SkillLayout layout = layout();
         hoveredNode = getNodeAt(mouseX, mouseY);
         GL11.glPushAttrib(GL11.GL_SCISSOR_BIT | GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
@@ -250,13 +312,13 @@ public class GuiSkillTree extends GuiSkillBook {
             GL11.glDisable(GL11.GL_TEXTURE_2D);
             GL11.glEnable(GL11.GL_BLEND);
             GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-            if (settings.showGuides && effectiveMode() != SkillLayoutMode.CLASSIC && !layout.guides.isEmpty()) drawGuides(layout);
-            drawEdges(branch, layout);
+            if (settings.showGuides && (isUnifiedTab() || effectiveMode() != SkillLayoutMode.CLASSIC) && !layout.guides.isEmpty()) drawGuides(layout);
+            drawEdges(nodes, layout);
             GL11.glDisable(GL11.GL_BLEND);
             GL11.glEnable(GL11.GL_TEXTURE_2D);
             GL11.glColor4f(1, 1, 1, 1);
-            drawNodes(branch, layout);
-            drawBursts(branch, layout);
+            drawNodes(nodes, layout);
+            drawBursts(layout);
         } finally {
             GL11.glPopMatrix();
             GL11.glPopAttrib();
@@ -286,20 +348,22 @@ public class GuiSkillTree extends GuiSkillBook {
         GL11.glPopAttrib();
     }
 
-    private void drawEdges(SkillBranch branch, SkillLayout layout) {
-        boolean classic = effectiveMode() == SkillLayoutMode.CLASSIC;
+    private void drawEdges(List<SkillNode> nodes, SkillLayout layout) {
+        boolean classic = !isUnifiedTab() && effectiveMode() == SkillLayoutMode.CLASSIC;
         if (!classic) GL11.glEnable(GL11.GL_LINE_SMOOTH);
         GL11.glLineWidth(1.5F);
         GL11.glBegin(GL11.GL_LINES);
-        for (SkillNode node : branch.getNodes()) {
+        for (SkillNode node : nodes) {
             SkillLayout.Point child = layout.points.get(node);
+            if (child == null) continue;
             boolean unlocked = SkillHandler.isUnlocked(mc.thePlayer, node);
             boolean locked = !unlocked && !SkillHandler.hasUnlockedAllParents(mc.thePlayer, node);
             tint(unlocked ? theme.graph.unlockedEdge()
                     : locked ? theme.graph.lockedEdge() : theme.graph.availableEdge(), 1);
             for (SkillNode parent : node.parents) {
-                if (parent == null || parent.branch != branch) continue;
+                if (parent == null) continue;
                 SkillLayout.Point p = layout.points.get(parent);
+                if (p == null) continue;
                 GL11.glVertex2d(p.x(), p.y());
                 if (classic) {
                     GL11.glVertex2d(p.x(), child.y());
@@ -316,14 +380,14 @@ public class GuiSkillTree extends GuiSkillBook {
         bursts.put(node, Minecraft.getSystemTime());
     }
 
-    private void drawBursts(SkillBranch branch, SkillLayout layout) {
+    private void drawBursts(SkillLayout layout) {
         if (bursts.isEmpty()) return;
         long now = Minecraft.getSystemTime();
         bursts.values().removeIf(start -> now - start >= SkillBurst.DURATION_MS);
         GL11.glDisable(GL11.GL_DEPTH_TEST);
         bursts.forEach((node, start) -> {
-            if (node.branch == branch) {
-                SkillLayout.Point point = layout.points.get(node);
+            SkillLayout.Point point = layout.points.get(node);
+            if (point != null) {
                 GL11.glPushMatrix();
                 GL11.glTranslated(point.x(), point.y(), 0);
                 SkillBurst.draw(0, 0, now - start, Gui::drawRect);
@@ -332,13 +396,13 @@ public class GuiSkillTree extends GuiSkillBook {
         });
     }
 
-    private void drawNodes(SkillBranch branch, SkillLayout layout) {
+    private void drawNodes(List<SkillNode> nodes, SkillLayout layout) {
         RenderItem renderItem = new RenderItem();
         double hw = viewWidth * 0.5 / camera.zoom() + 17;
         double hh = viewHeight * 0.5 / camera.zoom() + 17;
-        for (SkillNode node : branch.getNodes()) {
+        for (SkillNode node : nodes) {
             SkillLayout.Point point = layout.points.get(node);
-            if (Math.abs(point.x() - camera.x()) > hw || Math.abs(point.y() - camera.y()) > hh) continue;
+            if (point == null || Math.abs(point.x() - camera.x()) > hw || Math.abs(point.y() - camera.y()) > hh) continue;
             GL11.glPushMatrix();
             GL11.glTranslated(point.x() - HALF_NODE, point.y() - HALF_NODE, 0);
             GL11.glDisable(GL11.GL_DEPTH_TEST);
@@ -362,9 +426,19 @@ public class GuiSkillTree extends GuiSkillBook {
                 drawRect(0, 0, 22, 22, 0xA8000000);
                 drawParentLockBadge(0, 0);
             }
-            if (settings.showCrossBranchPips) drawPips(node);
+            if (settings.showCrossBranchPips) {
+                if (isUnifiedTab()) drawBranchPip(node);
+                else drawPips(node);
+            }
             GL11.glPopMatrix();
         }
+    }
+
+    private void drawBranchPip(SkillNode node) {
+        if (node.branch == null) return;
+        int index = node.branch.getIndex();
+        drawRect(-1, -3, 4, 2, 0xFF141414);
+        drawRect(0, -2, 3, 1, BRANCH_COLORS[index % BRANCH_COLORS.length]);
     }
 
     private void drawPips(SkillNode node) {
@@ -540,8 +614,8 @@ public class GuiSkillTree extends GuiSkillBook {
         switch (control) {
             case LAYOUT -> {
                 settings.mode = settings.mode.next();
-                if (getBranch() != null) {
-                    if (focusedNode != null && focusedNode.branch == getBranch()) focusNode(focusedNode);
+                if (hasActiveMap()) {
+                    if (focusedNode != null && (isUnifiedTab() || focusedNode.branch == getBranch())) focusNode(focusedNode);
                     else camera.focus(layout().start);
                 }
             }
@@ -552,11 +626,11 @@ public class GuiSkillTree extends GuiSkillBook {
 
     private void resetCamera() {
         focusedNode = null;
-        if (getBranch() != null) camera.reset(layout());
+        if (hasActiveMap()) camera.reset(layout());
     }
 
     private int searchLeft(int left) {
-        return left + 12 + (SkillRegistry.getBranches().size() + 1) * 30 + 6;
+        return statsTabX(left) + 30 + 6;
     }
 
     private void drawSearchBar(int left, int top) {
@@ -696,7 +770,7 @@ public class GuiSkillTree extends GuiSkillBook {
             editingSearch = mouseX >= searchLeft(left) && mouseX < left + paneWidth - VIEW_INSET
                     && mouseY >= top + 3 && mouseY < top + 18;
             pressedControl = controlAt(mouseX, mouseY);
-            dragging = inView(mouseX, mouseY) && getBranch() != null;
+            dragging = inView(mouseX, mouseY) && hasActiveMap();
             movedWhileDragging = false;
             pressedNode = getNodeAt(mouseX, mouseY);
             lastMouseX = mouseX;
@@ -733,7 +807,14 @@ public class GuiSkillTree extends GuiSkillBook {
                 }
                 return;
             }
-            int statsX = left + 12 + SkillRegistry.getBranches().size() * 30;
+            if (hasUnifiedTab()) {
+                int ux = unifiedTabX(left);
+                if (mouseX >= ux && mouseX < ux + 26 && mouseY >= top - 7 && mouseY < top + 19) {
+                    selectUnified();
+                    return;
+                }
+            }
+            int statsX = statsTabX(left);
             if (mouseX >= statsX && mouseX < statsX + 26
                     && mouseY >= top - 7 && mouseY < top + 19) {
                 this.mc.displayGuiScreen(new GuiSkillStats(this));
@@ -763,20 +844,27 @@ public class GuiSkillTree extends GuiSkillBook {
     void selectBranch(int index) {
         branchIndex = index;
         focusedNode = null;
-        if (getBranch() != null) camera.focus(layout().start);
+        if (hasActiveMap()) camera.focus(layout().start);
+    }
+
+    void selectUnified() {
+        if (!hasUnifiedTab()) return;
+        branchIndex = UNIFIED_TAB;
+        focusedNode = null;
+        camera.reset(layout());
     }
 
     private SkillNode getNodeAt(int mouseX, int mouseY) {
-        SkillBranch branch = getBranch();
-        if (branch == null || !inView(mouseX, mouseY)) return null;
+        if (!hasActiveMap() || !inView(mouseX, mouseY)) return null;
         double x = camera.worldX(mouseX - viewLeft() - viewWidth * 0.5);
         double y = camera.worldY(mouseY - viewTop() - viewHeight * 0.5);
         SkillLayout layout = layout();
+        List<SkillNode> nodes = activeNodes();
         // Reverse draw order also selects the visible node at duplicate Classic positions.
-        for (int i = branch.getNodes().size() - 1; i >= 0; i--) {
-            SkillNode node = branch.getNodes().get(i);
+        for (int i = nodes.size() - 1; i >= 0; i--) {
+            SkillNode node = nodes.get(i);
             SkillLayout.Point p = layout.points.get(node);
-            if (Math.abs(x - p.x()) <= HALF_NODE && Math.abs(y - p.y()) <= HALF_NODE) return node;
+            if (p != null && Math.abs(x - p.x()) <= HALF_NODE && Math.abs(y - p.y()) <= HALF_NODE) return node;
         }
         return null;
     }
@@ -792,10 +880,11 @@ public class GuiSkillTree extends GuiSkillBook {
 
     private void focusNode(SkillNode node) {
         this.focusedNode = node;
-        if (node.branch != null) {
+        if (!isUnifiedTab() && node.branch != null) {
             this.branchIndex = node.branch.getIndex();
         }
-        camera.focus(layout().points.get(node));
+        SkillLayout.Point target = layout().points.get(node);
+        if (target != null) camera.focus(target);
     }
 
     private SkillBranch getBranch() {

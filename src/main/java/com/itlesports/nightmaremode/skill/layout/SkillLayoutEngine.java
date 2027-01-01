@@ -16,7 +16,12 @@ public final class SkillLayoutEngine {
     private final Map<Key, SkillLayout> cache = new HashMap<>();
 
     public SkillLayout layout(SkillBranch branch, SkillLayoutMode mode) {
-        return cache.computeIfAbsent(new Key(branch, mode), key -> new Graph(branch, mode).place());
+        return cache.computeIfAbsent(new Key(branch, mode), key -> new Graph(branch.getNodes(), mode).place());
+    }
+
+    public SkillLayout layoutAll(List<SkillNode> nodes, SkillLayoutMode mode) {
+        SkillLayoutMode effective = mode == CLASSIC ? ORGANIC_SPINE : mode;
+        return cache.computeIfAbsent(new Key(null, effective), key -> new Graph(nodes, effective).place());
     }
 
     private static final double TAU = 2 * PI;
@@ -95,12 +100,12 @@ public final class SkillLayoutEngine {
         double radiusX, radiusY;
         double[][] linkCosts;
 
-        Graph(SkillBranch branch, SkillLayoutMode mode) {
+        Graph(List<SkillNode> sourceNodes, SkillLayoutMode mode) {
             this.mode = mode;
             tree = mode == BRANCHING_TREE;
             flow = tree || mode == ORGANIC_SPINE;
             Map<SkillNode, Vertex> graph = new LinkedHashMap<>();
-            for (SkillNode node : branch.getNodes()) graph.put(node, new Vertex(node));
+            for (SkillNode node : sourceNodes) graph.put(node, new Vertex(node));
             nodes = new ArrayList<>(graph.values());
             for (Vertex v : nodes) {
                 for (SkillNode node : v.node.parents) {
