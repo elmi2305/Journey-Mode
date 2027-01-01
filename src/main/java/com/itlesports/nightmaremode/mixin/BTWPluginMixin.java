@@ -97,8 +97,8 @@ public abstract class BTWPluginMixin {
                     logTools, List.of(EmiStack.of(tree.logBlock())), EmiStack.of(tree.logBlock().bark),
                     "emi.world_interaction.btw.bark_from_chiseling");
             Item resin = com.itlesports.nightmaremode.block.blocks.BlockSapTap.resin(tree.logBlock().blockID);
-            if (resin == null) continue;
             sapTapLogs.add(EmiStack.of(tree.logBlock()));
+            if (resin == null) continue;
             registry.addRecipe(EmiWorldInteractionRecipe.builder().id(worldRecipeId("sap_" + tree.name().toLowerCase(java.util.Locale.ROOT)))
                     .leftInput(EmiStack.of(NMItems.woodCup)).rightInput(EmiStack.of(tree.logBlock()), false)
                     .rightInput(EmiStack.of(NMBlocks.sapTap), false)

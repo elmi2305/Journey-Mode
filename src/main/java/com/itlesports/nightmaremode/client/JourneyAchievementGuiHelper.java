@@ -36,7 +36,7 @@ public final class JourneyAchievementGuiHelper {
     private JourneyAchievementGuiHelper() {}
 
     public static boolean canUseDevReveal() {
-        return NightmareMode.devMode || NightmareMode.showBetaOverlay;
+        return NightmareMode.devMode;
     }
 
     public static NodeState getNodeState(EntityPlayer player, Achievement<?> ach, boolean devRevealAll) {

@@ -167,6 +167,10 @@ public enum JourneyBiome {
         return this.log;
     }
 
+    public String treeName() {
+        return this.treeName;
+    }
+
     public Block barkBoxBlock() {
         return this.barkBox;
     }

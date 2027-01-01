@@ -23,6 +23,7 @@ import net.minecraft.src.World;
 
 public class BlockSapTap extends Block {
     private static final int BLOOD_WOOD_TYPE = 4;
+    private static final int JOURNEY_LOG_BASE_TYPE = BLOOD_WOOD_TYPE + 1;
 
     @Environment(EnvType.CLIENT)
     private Icon[] icons;
@@ -110,7 +111,8 @@ public class BlockSapTap extends Block {
                 this.getPlacementFacingFromAttachment(this.getAttachmentFromMetadata(world.getBlockMetadata(x, y, z))));
         if (type < 0) return false;
         if (!world.isRemote) {
-            boolean specialty = type > BLOOD_WOOD_TYPE;
+            Item resinItem = product(type);
+            boolean specialty = resinItem != null;
             if (specialty && (world.isUpdateScheduledForBlock(x, y, z, blockID)
                     || world.isUpdatePendingThisTickForBlock(x, y, z, blockID))) {
                 InspectionChat.send(player, "The tap is still gathering resin.");
@@ -123,7 +125,8 @@ public class BlockSapTap extends Block {
                 }
             }
 
-            ItemStack sapStack = specialty ? new ItemStack(product(type)) : new ItemStack(NMItems.cupOfSap, 1, type);
+            int sapDamage = type <= BLOOD_WOOD_TYPE ? type : 0;
+            ItemStack sapStack = specialty ? new ItemStack(resinItem) : new ItemStack(NMItems.cupOfSap, 1, sapDamage);
             if (specialty) world.scheduleBlockUpdate(x, y, z, blockID, 1200);
             if (!player.inventory.addItemStackToInventory(sapStack)) {
                 player.dropPlayerItem(sapStack);
@@ -163,8 +166,8 @@ public class BlockSapTap extends Block {
         renderer.setRenderBounds(this.getBlockBoundsFromPoolBasedOnState(renderer.blockAccess, x, y, z));
         int logType = this.getAttachedLogType(renderer.blockAccess, x, y, z,
                 this.getPlacementFacingFromAttachment(this.getAttachmentFromMetadata(renderer.blockAccess.getBlockMetadata(x, y, z))));
-        if (logType >= 0) {
-            renderer.setOverrideBlockTexture(this.icons[logType > BLOOD_WOOD_TYPE ? 0 : logType]);
+        if (logType >= 0 && logType < this.icons.length) {
+            renderer.setOverrideBlockTexture(this.icons[logType]);
         }
         boolean rendered = renderer.renderStandardBlock(this, x, y, z);
         renderer.clearOverrideBlockTexture();
@@ -228,37 +231,53 @@ public class BlockSapTap extends Block {
             return -1;
         }
 
-        if (world.getBlockId(logX, y, logZ) == Block.wood.blockID) {
+        int id = world.getBlockId(logX, y, logZ);
+        if (id == Block.wood.blockID) {
             return BlockLog.limitToValidMetadata(world.getBlockMetadata(logX, y, logZ));
         }
-
-        int id = world.getBlockId(logX, y, logZ);
         if (id == BTWBlocks.bloodWoodLog.blockID) return BLOOD_WOOD_TYPE;
-        return specialtyType(id);
+        JourneyBiome biome = journeyBiomeForLog(id);
+        return biome != null ? JOURNEY_LOG_BASE_TYPE + biome.ordinal() : -1;
+    }
+
+    public static boolean isTappableLog(int blockId) {
+        return blockId == Block.wood.blockID
+                || blockId == BTWBlocks.bloodWoodLog.blockID
+                || journeyBiomeForLog(blockId) != null;
     }
 
     public static Item resin(int blockId) {
-        return product(specialtyType(blockId));
+        return resinForBiome(journeyBiomeForLog(blockId));
     }
 
-    private static int specialtyType(int id) {
-        if (log(JourneyBiome.RIVER_MEADOW, id) || log(JourneyBiome.BOG, id)) return 5;
-        if (log(JourneyBiome.MISTY_JUNGLE, id) || log(JourneyBiome.CHALK_HILLS, id)) return 6;
-        if (log(JourneyBiome.SNOWY_VALLEY, id) || log(JourneyBiome.DRY_FLATS, id)) return 7;
-        return -1;
+    private static JourneyBiome journeyBiomeForLog(int id) {
+        for (JourneyBiome biome : JourneyBiome.values()) {
+            if (biome.logBlock() != null && biome.logBlock().blockID == id) {
+                return biome;
+            }
+        }
+        return null;
     }
 
-    private static boolean log(JourneyBiome biome, int id) {
-        return biome.logBlock() != null && biome.logBlock().blockID == id;
+    private static Item resinForBiome(JourneyBiome biome) {
+        if (biome == null) return null;
+        return switch (biome) {
+            case RIVER_MEADOW, BOG -> NMItems.paleSap;
+            case MISTY_JUNGLE, CHALK_HILLS -> NMItems.amberResin;
+            case SNOWY_VALLEY, DRY_FLATS -> NMItems.frostGum;
+            default -> null;
+        };
     }
 
     private static Item product(int type) {
-        return switch (type) {
-            case 5 -> NMItems.paleSap;
-            case 6 -> NMItems.amberResin;
-            case 7 -> NMItems.frostGum;
-            default -> null;
-        };
+        if (type >= JOURNEY_LOG_BASE_TYPE) {
+            int index = type - JOURNEY_LOG_BASE_TYPE;
+            JourneyBiome[] biomes = JourneyBiome.values();
+            if (index < biomes.length) {
+                return resinForBiome(biomes[index]);
+            }
+        }
+        return null;
     }
 
     private int getAttachmentIndexForFacing(int facing) {
@@ -297,6 +316,17 @@ public class BlockSapTap extends Block {
 
     @Override
     @Environment(EnvType.CLIENT)
+    public Icon getBlockTexture(IBlockAccess blockAccess, int x, int y, int z, int side) {
+        int logType = this.getAttachedLogType(blockAccess, x, y, z,
+                this.getPlacementFacingFromAttachment(this.getAttachmentFromMetadata(blockAccess.getBlockMetadata(x, y, z))));
+        if (logType >= 0 && logType < this.icons.length) {
+            return this.icons[logType];
+        }
+        return this.getIcon(side, blockAccess.getBlockMetadata(x, y, z));
+    }
+
+    @Override
+    @Environment(EnvType.CLIENT)
     public Icon getIcon(int side, int metadata) {
         return this.icons[this.getLogType(metadata)];
     }
@@ -304,10 +334,16 @@ public class BlockSapTap extends Block {
     @Override
     @Environment(EnvType.CLIENT)
     public void registerIcons(IconRegister register) {
-        this.icons = new Icon[BlockLog.woodType.length + 1];
+        JourneyBiome[] biomes = JourneyBiome.values();
+        this.icons = new Icon[JOURNEY_LOG_BASE_TYPE + biomes.length];
         for (int i = 0; i < BlockLog.woodType.length; ++i) {
             this.icons[i] = register.registerIcon("nightmare:ifhySapTap_" + BlockLog.woodType[i]);
         }
         this.icons[BLOOD_WOOD_TYPE] = register.registerIcon("nightmare:ifhySapTap_bloodWood");
+        for (int i = 0; i < biomes.length; ++i) {
+            String treeName = biomes[i].treeName();
+            String suffix = Character.toLowerCase(treeName.charAt(0)) + treeName.substring(1);
+            this.icons[JOURNEY_LOG_BASE_TYPE + i] = register.registerIcon("nightmare:ifhySapTap_" + suffix);
+        }
     }
 }
