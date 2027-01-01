@@ -39,6 +39,11 @@ public class CrudeBedrollTileEntity extends TileEntity {
         int facing = BlockBed.getDirection(meta);
         int headX = xCoord + BlockBed.footBlockToHeadBlockMap[facing][0];
         int headZ = zCoord + BlockBed.footBlockToHeadBlockMap[facing][1];
+        if (!BlockCrudeBedroll.hasSolidOpaqueSupport(worldObj, xCoord, yCoord, zCoord)
+                || !BlockCrudeBedroll.hasSolidOpaqueSupport(worldObj, headX, yCoord, headZ)) {
+            worldObj.setBlockToAir(xCoord, yCoord, zCoord);
+            return;
+        }
         boolean occupied = false;
         for (Object candidate : worldObj.playerEntities) {
             EntityPlayer player = (EntityPlayer) candidate;

@@ -25,6 +25,19 @@ public class BlockCrudeBedroll extends BedrollBlock implements ITileEntityProvid
         return 0;
     }
 
+    public static boolean hasSolidOpaqueSupport(World world, int x, int y, int z) {
+        return world.isBlockOpaqueCube(x, y - 1, z) && world.isBlockNormalCube(x, y - 1, z);
+    }
+
+    @Override
+    public void onNeighborBlockChange(World world, int x, int y, int z, int neighborBlockId) {
+        if (!hasSolidOpaqueSupport(world, x, y, z)) {
+            world.setBlockToAir(x, y, z);
+            return;
+        }
+        super.onNeighborBlockChange(world, x, y, z, neighborBlockId);
+    }
+
     @Override
     public void breakBlock(World world, int x, int y, int z, int oldId, int oldMeta) {
         TileEntity tile = world.getBlockTileEntity(x, y, z);

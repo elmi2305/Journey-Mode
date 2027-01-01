@@ -18,11 +18,19 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(WorldServer.class)
 public abstract class WorldServerMixin extends World implements WorldServerExt, WorldSkylightSyncAccess {
+    @Redirect(
+            method = "updateActiveChunkMap",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/src/WorldServer;addAreaAroundChunkToActiveChunkMap(II)V")
+    )
+    private void skipSpawnChunkActivation(WorldServer self, int chunkX, int chunkZ) {
+    }
+
     @Inject(method = "updateActiveChunkMap", at = @At("TAIL"))
     private void activateChargedLoaderChunks(CallbackInfo ci) {
         WorldServer world = (WorldServer)(Object)this;

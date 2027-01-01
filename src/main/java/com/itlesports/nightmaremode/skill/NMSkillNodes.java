@@ -5707,13 +5707,13 @@ public final class NMSkillNodes {
 
     public static final SkillNode BRING_MUSHROOM_MUSH_8 = deferred(filteredBring(
             "bring_mushroom_mush_8", "Humble Supper", NMItems.mash, 3, 3,
-            "Bring 8 Rough Mushroom Mash (unspoiled).", 8, SkillHandIns.freshFood(NMItems.mash.itemID),
+            "Bring 8 Rough Mushroom Mash.", 8, SkillHandIns.freshFood(NMItems.mash.itemID),
             "Food spoils 2% slower (multiply rate by 0.98).", SkillRewardActions.multiplyFoodSpoilageRate(0.98F), HUSBANDRY, false),
             () -> NMSkillNodes.BRING_GRASS_SEEDS_1);
 
     public static final SkillNode BRING_MUSHROOM_MUSH_32 = deferred(filteredBring(
             "bring_mushroom_mush_32", "Forager's Feast", NMItems.mash, 0, -2,
-            "Bring 32 Rough Mushroom Mash (unspoiled).", 32, SkillHandIns.freshFood(NMItems.mash.itemID),
+            "Bring 32 Rough Mushroom Mash.", 32, SkillHandIns.freshFood(NMItems.mash.itemID),
             "food spoils 5% slower.", SkillRewardActions.multiplyFoodSpoilageRate(0.95F), HUSBANDRY, false),
             () -> NMSkillNodes.BRING_MUSHROOM_MUSH_8);
 
