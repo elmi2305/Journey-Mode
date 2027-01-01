@@ -1,19 +1,39 @@
 package com.itlesports.nightmaremode.client;
 
+import btw.client.render.util.TranslucentModelBox;
+import btw.entity.model.PlayerModel;
 import com.itlesports.nightmaremode.scary.ScaryEvent;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.src.*;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
 
 @Environment(EnvType.CLIENT)
 public final class ScaryRenderer extends Gui {
     public static final int EYE_PANEL_ROWS = 18;
     private static final ScaryRenderer INSTANCE = new ScaryRenderer();
     private static final ResourceLocation TAB_EYE = new ResourceLocation("nightmare:textures/effects/scary_tab_eye.png");
+    private static final ResourceLocation HORIZON_EYES = new ResourceLocation("nightmare:textures/effects/scary_horizon_eyes.png");
+    private static final ResourceLocation ACHIEVEMENT_EYES_BG = new ResourceLocation("nightmare:textures/effects/scary_achievement_eyes.png");
     private static final ResourceLocation ACHIEVEMENT = new ResourceLocation("textures/gui/achievement/achievement_background.png");
     private static final ResourceLocation STEVE = new ResourceLocation("textures/entity/steve.png");
     private static final RenderItem ITEM_RENDERER = new RenderItem();
+    private static final ModelBiped WAVER_EYES_MODEL = new ModelBiped(0.0F, 0.0F, 64, 32);
+    private static final PlayerModel WAVER_PLAYER_MODEL = createPlayerModel();
+
+    private static PlayerModel createPlayerModel() {
+        PlayerModel model = new PlayerModel(0.0F, 0.0F, 64, 64);
+        model.bipedHeadwear.cubeList.remove(0);
+        TranslucentModelBox.addBoxTo(model.bipedHeadwear, 32, 0, -4, -8, -4, 8, 8, 8, 0.5F);
+        model.bipedLeftArm = new ModelRenderer(model, 32, 48);
+        model.bipedLeftArm.addBox(-1.0F, -2.0F, -2.0F, 4, 12, 4, 0.0F);
+        model.bipedLeftArm.setRotationPoint(5.0F, 2.0F, 0.0F);
+        model.bipedLeftLeg = new ModelRenderer(model, 16, 48);
+        model.bipedLeftLeg.addBox(-2.0F, 0.0F, -2.0F, 4, 12, 4, 0.0F);
+        model.bipedLeftLeg.setRotationPoint(1.9F, 12.0F, 0.0F);
+        return model;
+    }
 
     private ScaryRenderer() {}
 
@@ -79,43 +99,120 @@ public final class ScaryRenderer extends Gui {
                 RenderHelper.enableGUIStandardItemLighting();
                 ITEM_RENDERER.renderItemAndEffectIntoGUI(mc.fontRenderer, mc.getTextureManager(), new ItemStack(Item.eyeOfEnder), x + 8, y + 8);
             }
+            if (event == ScaryEvent.ACHIEVEMENT_REMOVED && ScaryEvents.elapsed() < ScaryEvents.ACHIEVEMENT_REMOVED_TOAST_MS) {
+                renderAchievementRemovedToast(mc, width);
+            }
             if (event == ScaryEvent.STEAM_NOTIFICATION) renderSteamNotification(mc, width, height);
         } finally {
             GL11.glPopAttrib();
         }
     }
 
+    private static final ResourceLocation STEAM_TOAST = new ResourceLocation("nightmare:dynamic/steam_toast");
+
     private static void renderSteamNotification(Minecraft mc, int width, int height) {
         double elapsed = ScaryEvents.elapsed();
-        double entry = Math.min(1, elapsed / 320.0);
-        double exit = Math.min(1, Math.max(0, (elapsed - 4400.0) / 450.0));
-        double visible = Math.min(entry, 1 - exit);
-        visible = visible * visible * (3 - 2 * visible);
-        int x = width - 210;
-        int y = height - 50 + (int)((1 - visible) * 52);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        drawRect(x, y, x + 210, y + 50, 0xF010151C);
-        drawRect(x + 1, y + 1, x + 209, y + 47, 0xF01B222C);
-        drawRect(x, y + 48, x + 210, y + 50, 0xFF4B5862);
-        drawRect(x + 7, y + 7, x + 42, y + 42, 0xFF52616D);
-        drawRect(x + 8, y + 8, x + 41, y + 41, 0xFF2C4150);
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        mc.getTextureManager().bindTexture(STEVE);
-        GL11.glColor4f(1, 1, 1, 1);
-        INSTANCE.drawSkinFace(x + 9, y + 9, 31, 8, 8);
+        double enter = Math.min(1, Math.max(0, elapsed / 320));
+        double exit = Math.min(1, Math.max(0, (elapsed - 4400) / 450));
+        double visible = Math.pow(1 - exit, 3) - Math.pow(1 - enter, 3);
+        if (visible <= 0) return;
+
         String sender = ScaryEvents.steamSender();
-        mc.fontRenderer.drawStringWithShadow(sender == null ? "Herobrine" : sender, x + 51, y + 13, 0xECEEF0);
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        drawRect(x + 52, y + 29, x + 59, y + 35, 0xFF9AA4AF);
-        drawRect(x + 53, y + 35, x + 55, y + 37, 0xFF9AA4AF);
-        drawRect(x + 54, y + 32, x + 55, y + 33, 0xFF202731);
-        drawRect(x + 56, y + 32, x + 57, y + 33, 0xFF202731);
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
         String message = ScaryEvents.steamMessage();
-        mc.fontRenderer.drawStringWithShadow(mc.fontRenderer.trimStringToWidth(message == null ? "..." : message, 140),
-                x + 64, y + 28, 0xD1D4D8);
+        bindSteamToast(mc.getTextureManager(), sender == null ? "Herobrine" : sender, message == null ? "..." : message);
+
+        // Work in framebuffer pixels so GUI scaling never magnifies the type or hairlines.
+        int scale = new ScaledResolution(mc.gameSettings, mc.displayWidth, mc.displayHeight).getScaleFactor();
+        double right = mc.displayWidth / (double) scale;
+        double left = (mc.displayWidth - 320) / (double) scale;
+        double top = (mc.displayHeight - Math.round(64 * visible)) / (double) scale;
+        double bottom = top + 64.0 / scale;
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        GL11.glColor4f(1, 1, 1, 1);
+        Tessellator t = Tessellator.instance;
+        t.startDrawingQuads();
+        t.addVertexWithUV(left, bottom, 0, 0, 1);
+        t.addVertexWithUV(right, bottom, 0, 1, 1);
+        t.addVertexWithUV(right, top, 0, 1, 0);
+        t.addVertexWithUV(left, top, 0, 0, 0);
+        t.draw();
+    }
+
+    private static void bindSteamToast(TextureManager textures, String sender, String message) {
+        // Reuse one GPU texture and rasterize only when the preview changes.
+        class Preview {
+            static String lastSender, lastMessage;
+        }
+        DynamicTexture texture = (DynamicTexture) textures.getTexture(STEAM_TOAST);
+        if (texture == null || !sender.equals(Preview.lastSender) || !message.equals(Preview.lastMessage)) {
+            java.awt.image.BufferedImage image = paintSteamToast(sender, message);
+            if (texture == null) {
+                textures.loadTexture(STEAM_TOAST, new DynamicTexture(image));
+            } else {
+                image.getRGB(0, 0, 320, 64, texture.getTextureData(), 0, 320);
+                texture.updateDynamicTexture();
+            }
+            Preview.lastSender = sender;
+            Preview.lastMessage = message;
+        }
+        textures.bindTexture(STEAM_TOAST);
+    }
+
+    private static java.awt.image.BufferedImage paintSteamToast(String sender, String message) {
+        java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(320, 64, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        java.awt.Graphics2D g = image.createGraphics();
+        try {
+            g.setColor(new java.awt.Color(0x0f1216));
+            g.fillRect(0, 0, 320, 64);
+            g.setPaint(new java.awt.GradientPaint(0, 1, new java.awt.Color(0x262b33), 0, 63, new java.awt.Color(0x171a21)));
+            g.fillRect(1, 1, 318, 62);
+            g.setColor(new java.awt.Color(0x373d46));
+            g.fillRect(1, 1, 318, 1);
+            g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+
+            // Moonlit ridges in a square profile picture.
+            g.setPaint(new java.awt.GradientPaint(0, 14, new java.awt.Color(0x192c50), 0, 46, new java.awt.Color(0x92cbd7)));
+            g.fillRect(14, 14, 36, 36);
+            g.setColor(new java.awt.Color(0xdafaff));
+            g.fillOval(33, 20, 10, 10);
+            g.fillRect(21, 21, 1, 1);
+            g.fillRect(28, 26, 1, 1);
+            g.setColor(new java.awt.Color(0x304963));
+            g.fillPolygon(new int[]{14, 23, 32, 39, 50, 50, 14}, new int[]{39, 29, 36, 31, 40, 50, 50}, 7);
+            g.setColor(new java.awt.Color(0x101d30));
+            g.fillPolygon(new int[]{14, 24, 32, 44, 50, 50, 14}, new int[]{36, 40, 44, 35, 33, 50, 50}, 7);
+            g.setColor(new java.awt.Color(0x57cbde));
+            g.fillRect(50, 14, 2, 36);
+
+            g.setColor(new java.awt.Color(0x8996a5));
+            g.fillRoundRect(291, 15, 15, 11, 4, 4);
+            g.fillPolygon(new int[]{294, 294, 299}, new int[]{25, 30, 25}, 3);
+            g.setColor(new java.awt.Color(0x21262e));
+            for (int x = 294; x <= 302; x += 4) g.fillOval(x, 20, 2, 2);
+
+            g.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g.setFont(new java.awt.Font("Segoe UI", java.awt.Font.BOLD, 14));
+            g.setColor(new java.awt.Color(0x66c0f4));
+            g.drawString(steamPreview(g, sender, 216), 64, 27);
+            g.setFont(g.getFont().deriveFont(java.awt.Font.PLAIN));
+            g.setColor(new java.awt.Color(0xb8bcbf));
+            g.drawString(steamPreview(g, message, 242), 64, 46);
+        } finally {
+            g.dispose();
+        }
+        return image;
+    }
+
+    private static String steamPreview(java.awt.Graphics2D g, String text, int width) {
+        java.awt.FontMetrics metrics = g.getFontMetrics();
+        if (metrics.stringWidth(text) <= width) return text;
+        int end = 0;
+        while (end < text.length()) {
+            int next = text.offsetByCodePoints(end, 1);
+            if (metrics.stringWidth(text.substring(0, next) + "...") > width) break;
+            end = next;
+        }
+        return text.substring(0, end) + "...";
     }
 
     private void drawSkinFace(int x, int y, int size, int u, int v) {
@@ -234,5 +331,115 @@ public final class ScaryRenderer extends Gui {
             }
         }
         t.draw();
+    }
+
+    private static void renderAchievementRemovedToast(Minecraft mc, int width) {
+        Achievement<?> ach = ScaryEvents.removedAchievement();
+        if (ach == null) return;
+        double elapsed = ScaryEvents.elapsed();
+        double total = ScaryEvents.ACHIEVEMENT_REMOVED_TOAST_MS;
+        double enter = Math.min(1.0, elapsed / 450.0);
+        double exit = Math.min(1.0, Math.max(0.0, (elapsed - (total - 450.0)) / 450.0));
+        double slide = Math.min(enter, 1.0 - exit);
+        double edge = 1.0 - slide;
+        int x = width - 160;
+        int y = -(int) (edge * edge * 36.0);
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        GL11.glColor4f(1, 1, 1, 1);
+        mc.getTextureManager().bindTexture(ACHIEVEMENT);
+        INSTANCE.drawTexturedModalRect(x, y, 96, 202, 160, 32);
+        mc.fontRenderer.drawString("Achievement removed!", x + 30, y + 7, 0xffff00);
+        String name = StatCollector.translateToLocal(ach.getName());
+        GL11.glPushMatrix();
+        GL11.glTranslatef(x + 30, y + 18, 0);
+        int textW = Math.max(1, mc.fontRenderer.getStringWidth(name));
+        float scale = Math.min(1.0f, 125.0f / textW);
+        GL11.glScalef(scale, scale, 1.0f);
+        mc.fontRenderer.drawString(name, 0, 0, 0xffffff);
+        GL11.glPopMatrix();
+        if (ach.theItemStack != null && ach.theItemStack.getItem() != null) {
+            RenderHelper.enableGUIStandardItemLighting();
+            ITEM_RENDERER.renderItemAndEffectIntoGUI(mc.fontRenderer, mc.getTextureManager(), ach.theItemStack, x + 8, y + 8);
+        }
+    }
+
+    public static void renderAchievementEyesBackground(Minecraft mc, int mapLeft, int mapTop, int mapW, int mapH) {
+        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        try {
+            GL11.glDisable(GL11.GL_LIGHTING);
+            GL11.glDisable(GL11.GL_DEPTH_TEST);
+            GL11.glEnable(GL11.GL_TEXTURE_2D);
+            GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+            mc.getTextureManager().bindTexture(ACHIEVEMENT_EYES_BG);
+            double tileW = 256.0;
+            double tileH = 128.0;
+            double uMax = mapW / tileW;
+            double vMax = mapH / tileH;
+            Tessellator t = Tessellator.instance;
+            t.startDrawingQuads();
+            t.addVertexWithUV(mapLeft, mapTop + mapH, 0.0, 0.0, vMax);
+            t.addVertexWithUV(mapLeft + mapW, mapTop + mapH, 0.0, uMax, vMax);
+            t.addVertexWithUV(mapLeft + mapW, mapTop, 0.0, uMax, 0.0);
+            t.addVertexWithUV(mapLeft, mapTop, 0.0, 0.0, 0.0);
+            t.draw();
+        } finally {
+            GL11.glPopAttrib();
+        }
+    }
+
+    public static void horizonWaver(float partialTicks) {
+        if (!ScaryEvents.waverVisible()) return;
+        Minecraft mc = Minecraft.getMinecraft();
+        EntityClientPlayerMP player = mc.thePlayer;
+        if (player == null) return;
+        Vec3 pos = ScaryEvents.waverPos();
+        Vec3 eye = player.getPosition(partialTicks);
+        double dx = eye.xCoord - pos.xCoord;
+        double dz = eye.zCoord - pos.zCoord;
+        double dy = eye.yCoord - (pos.yCoord + 1.55);
+        double horiz = Math.sqrt(dx * dx + dz * dz);
+        float yaw = (float) (Math.atan2(dz, dx) * 180.0 / Math.PI) - 90.0F;
+        float headPitch = (float) -(Math.atan2(dy, horiz) * 180.0 / Math.PI);
+        double jumpOffset = ScaryEvents.waverJumpOffset();
+        boolean eyesSkin = ScaryEvents.waverUsesEyesSkin();
+        ResourceLocation texture = eyesSkin ? HORIZON_EYES
+                : (ScaryEvents.waverSkin() != null ? ScaryEvents.waverSkin() : STEVE);
+        ModelBiped model = eyesSkin ? WAVER_EYES_MODEL : WAVER_PLAYER_MODEL;
+
+        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+        GL11.glPushMatrix();
+        try {
+            GL11.glTranslated(
+                    pos.xCoord - RenderManager.renderPosX,
+                    pos.yCoord + jumpOffset - RenderManager.renderPosY,
+                    pos.zCoord - RenderManager.renderPosZ
+            );
+            GL11.glRotatef(180.0F - yaw, 0.0F, 1.0F, 0.0F);
+            GL11.glEnable(GL12.GL_RESCALE_NORMAL);
+            GL11.glScalef(-0.9375F, -0.9375F, 0.9375F);
+            GL11.glTranslatef(0.0F, -1.5078125F, 0.0F);
+
+            mc.getTextureManager().bindTexture(texture);
+            GL11.glEnable(GL11.GL_TEXTURE_2D);
+            GL11.glEnable(GL11.GL_ALPHA_TEST);
+            GL11.glEnable(GL11.GL_DEPTH_TEST);
+            GL11.glDisable(GL11.GL_LIGHTING);
+            if (eyesSkin) {
+                GL11.glDisable(GL11.GL_FOG);
+            }
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+
+            model.isChild = false;
+            model.isSneak = ScaryEvents.waverCrouching();
+            model.onGround = ScaryEvents.waverSwingProgress();
+            model.isRiding = false;
+            model.aimedBow = false;
+            model.heldItemLeft = 0;
+            model.heldItemRight = 0;
+            model.render(player, 0.0F, 0.0F, (ScaryEvents.now() % 100000L) * 0.02F, 0.0F, headPitch, 0.0625F);
+        } finally {
+            GL11.glPopMatrix();
+            GL11.glPopAttrib();
+        }
     }
 }

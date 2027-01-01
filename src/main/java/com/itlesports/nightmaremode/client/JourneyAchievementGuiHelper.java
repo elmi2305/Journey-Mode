@@ -9,6 +9,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.src.Achievement;
 import net.minecraft.src.EntityPlayer;
+import net.minecraft.src.StatCollector;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -52,6 +53,18 @@ public final class JourneyAchievementGuiHelper {
             return NodeState.HIDDEN;
         }
         return AchievementHandler.hasUnlockedAllParents(player, ach) ? NodeState.FRONTIER : NodeState.HIDDEN;
+    }
+
+    public static String tabTitle(EntityPlayer player, AchievementTab tab) {
+        int unlocked = 0;
+        int total = 0;
+        for (Object entry : tab.achievementList) {
+            if (!(entry instanceof Achievement<?> achievement)) continue;
+            total++;
+            if (player != null && AchievementHandler.hasUnlocked(player, achievement)) unlocked++;
+        }
+        int percent = total == 0 ? 0 : 100 * unlocked / total;
+        return StatCollector.translateToLocal(tab.getName()) + " - " + percent + "%";
     }
 
     public static boolean isTabVisible(EntityPlayer player, AchievementTab tab, boolean devRevealAll) {

@@ -1,6 +1,8 @@
 package com.itlesports.nightmaremode.block.blocks;
 
 import btw.block.blocks.FarmlandBlock;
+import com.itlesports.nightmaremode.agriculture.ChunkAttribute;
+import com.itlesports.nightmaremode.agriculture.ChunkAttributeManager;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.src.*;
@@ -27,6 +29,14 @@ public class BlockEndFarmland extends FarmlandBlock {
             return this.top;
         }
         return this.blockIcon;
+    }
+
+    @Override protected boolean isFertilized(IBlockAccess access, int x, int y, int z) {
+        return access instanceof World && ChunkAttributeManager.hasActiveFertilizer((World)access, x, y, z);
+    }
+
+    @Override protected void setFertilized(World world, int x, int y, int z) {
+        ChunkAttributeManager.applyFertilizer(world, x, y, z, ChunkAttribute.NITROGEN);
     }
 
     @Override protected boolean hasIrrigatingBlocks(World world, int x, int y, int z) { return true; }

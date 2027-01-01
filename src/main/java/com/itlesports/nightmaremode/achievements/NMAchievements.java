@@ -1343,7 +1343,7 @@ public class NMAchievements {
             AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)
                     .name(loc("jmBrewPowder")).icon(NMItems.brewPowder).displayLocation(0, 0)
                     .triggerCondition(stack -> stack.itemID == NMItems.brewPowder.itemID)
-                    .build().setSpecial().registerAchievement(TAB_NETHER);
+                    .build().setSpecial().registerAchievement(TAB_CHEMISTRY);
 
     public static final Achievement<ItemStack> JM_DENSE_NETHERRACK_CORE =
             AchievementProvider.getBuilder(AchievementEvents.ItemEvent.class)

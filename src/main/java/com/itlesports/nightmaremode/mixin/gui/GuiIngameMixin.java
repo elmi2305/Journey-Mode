@@ -816,18 +816,20 @@ public abstract class GuiIngameMixin extends Gui {
         if (blinkStartNano < 0) return;
 
         float elapsed = (System.nanoTime() - blinkStartNano) * 1.0E-9F;
-        float closeSecs = blinkLength == 80 ? DROWNING_BLINK_CLOSE_SECS : BLINK_CLOSE_SECS;
-        float totalSecs = closeSecs + BLINK_HOLD_SECS + BLINK_OPEN_SECS;
+        float closeSecs = blinkLength == 25 ? 0.16f : (blinkLength == 80 ? DROWNING_BLINK_CLOSE_SECS : BLINK_CLOSE_SECS);
+        float holdSecs = blinkLength == 25 ? 0.18f : BLINK_HOLD_SECS;
+        float openSecs = blinkLength == 25 ? 0.22f : BLINK_OPEN_SECS;
+        float totalSecs = closeSecs + holdSecs + openSecs;
         float blinkAlpha;
 
         if (elapsed < closeSecs) {
             blinkAlpha = smootherstep(elapsed / closeSecs);
 
-        } else if (elapsed < closeSecs + BLINK_HOLD_SECS) {
+        } else if (elapsed < closeSecs + holdSecs) {
             blinkAlpha = 1.0f;
 
         } else if (elapsed < totalSecs) {
-            float t = (elapsed - closeSecs - BLINK_HOLD_SECS) / BLINK_OPEN_SECS;
+            float t = (elapsed - closeSecs - holdSecs) / openSecs;
             blinkAlpha = 1.0f - smootherstep(t);
 
         } else {

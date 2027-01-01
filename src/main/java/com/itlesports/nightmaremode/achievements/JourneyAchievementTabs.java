@@ -3,6 +3,9 @@ package com.itlesports.nightmaremode.achievements;
 import api.achievement.AchievementTab;
 import api.achievement.AchievementTabList;
 import btw.achievement.BTWAchievements;
+import btw.block.BTWBlocks;
+import btw.block.blocks.AestheticOpaqueBlock;
+import com.itlesports.nightmaremode.block.NMBlocks;
 import com.itlesports.nightmaremode.item.NMItems;
 import com.itlesports.nightmaremode.mixin.interfaces.AchievementTabAccessor;
 import net.minecraft.src.Block;
@@ -19,73 +22,39 @@ import java.util.Random;
  * Custom Journey Mode achievement tabs and chronological 11-tab ordering.
  */
 public final class JourneyAchievementTabs {
+    public static final int GRID_SIZE = 27;
+
     public static final AchievementTab TAB_FISHING = new AchievementTab("journey_fishing") {
         @Override
         public Icon genAchievementIcon(int mapX, int mapY, int windowX, int windowY) {
-            int cx = windowX + 288 >> 4;
-            int cy = windowY + 288 >> 4;
-            Random rand = new Random(4099L + (cx + mapX) * 29L + (cy + mapY) * 19L);
-            int depth = cy + mapY;
-            float b = Math.max(0.28F, 0.72F - Math.max(0, depth) * 0.03F);
-            GL11.glColor4f(b * 0.70F, b * 0.85F, b, 1.0F);
-            int r = rand.nextInt(18);
-            if (r == 0) return Block.blockLapis.getIcon(0, 0);
-            if (r <= 2) return Block.gravel.getIcon(0, 0);
-            if (r <= 5) return Block.sand.getIcon(0, 0);
-            if (r <= 9) return Block.blockClay.getIcon(0, 0);
-            return Block.stone.getIcon(0, 0);
+            float light = Math.max(0.36F, 0.74F - ((windowY >> 4) + mapY) * 0.014F);
+            GL11.glColor4f(light * 0.38F, light * 0.66F, light, 1.0F);
+            return Block.waterStill.getIcon(1, 0);
         }
     }.setIcon(Item.fishingRod);
 
     public static final AchievementTab TAB_NETHER = new AchievementTab("journey_nether") {
         @Override
         public Icon genAchievementIcon(int mapX, int mapY, int windowX, int windowY) {
-            int cx = windowX + 288 >> 4;
-            int cy = windowY + 288 >> 4;
-            Random rand = new Random(7919L + (cx + mapX) * 31L + (cy + mapY) * 17L);
-            float b = 0.62F - Math.min(0.20F, Math.abs(cy + mapY) * 0.014F);
-            GL11.glColor4f(b, b * 0.85F, b * 0.85F, 1.0F);
-            int r = rand.nextInt(16);
-            if (r == 0) return Block.glowStone.getIcon(0, 0);
-            if (r <= 2) return Block.oreNetherQuartz.getIcon(0, 0);
-            if (r <= 5) return Block.slowSand.getIcon(0, 0);
-            if (r <= 8) return Block.netherBrick.getIcon(0, 0);
+            int x = (windowX >> 4) + mapX;
+            int y = (windowY >> 4) + mapY;
+            int roof = (minDisplayRow * GRID_SIZE >> 4) - 2;
+            int floor = ((maxDisplayRow + 1) * GRID_SIZE >> 4) + 2;
+            float light = Math.max(0.32F, Math.min(0.65F, 0.60F - (y - roof) * 0.012F));
+            GL11.glColor4f(light, light, light, 1.0F);
+            if (y <= roof || y >= floor) return Block.bedrock.getIcon(0, 0);
+            Random random = new Random(x * 341873128712L + y * 132897987541L);
+            int ore = random.nextInt(24);
+            if (ore == 0) return NMBlocks.tungstenOre.getIcon(0, 0);
+            if (ore <= 2) return Block.oreNetherQuartz.getIcon(0, 0);
             return Block.netherrack.getIcon(0, 0);
         }
     }.setIcon(NMItems.tungstenIngot);
 
-    public static final AchievementTab TAB_CHEMISTRY = new AchievementTab("journey_chemistry") {
-        @Override
-        public Icon genAchievementIcon(int mapX, int mapY, int windowX, int windowY) {
-            int cx = windowX + 288 >> 4;
-            int cy = windowY + 288 >> 4;
-            Random rand = new Random(13001L + (cx + mapX) * 41L + (cy + mapY) * 23L);
-            float b = 0.60F - Math.min(0.18F, Math.abs(cy + mapY) * 0.012F);
-            GL11.glColor4f(b * 0.90F, b * 0.98F, b, 1.0F);
-            int r = rand.nextInt(20);
-            if (r == 0) return Block.oreLapis.getIcon(0, 0);
-            if (r <= 2) return Block.obsidian.getIcon(0, 0);
-            if (r <= 5) return Block.blockClay.getIcon(0, 0);
-            if (r <= 9) return Block.coalBlock.getIcon(0, 0);
-            return Block.stoneBrick.getIcon(0, 0);
-        }
-    }.setIcon(NMItems.brewPowder);
-
-    public static final AchievementTab TAB_ALLOYS = new AchievementTab("journey_alloys") {
-        @Override
-        public Icon genAchievementIcon(int mapX, int mapY, int windowX, int windowY) {
-            int cx = windowX + 288 >> 4;
-            int cy = windowY + 288 >> 4;
-            Random rand = new Random(17389L + (cx + mapX) * 37L + (cy + mapY) * 13L);
-            GL11.glColor4f(0.60F, 0.58F, 0.56F, 1.0F);
-            int r = rand.nextInt(20);
-            if (r == 0) return Block.oreGold.getIcon(0, 0);
-            if (r <= 2) return Block.oreIron.getIcon(0, 0);
-            if (r <= 5) return Block.obsidian.getIcon(0, 0);
-            if (r <= 9) return Block.cobblestone.getIcon(0, 0);
-            return Block.stone.getIcon(0, 0);
-        }
-    }.setIcon(NMItems.coresteelIngot);
+    public static final AchievementTab TAB_CHEMISTRY = new AchievementTab("journey_chemistry")
+            .setIcon(NMItems.brewPowder);
+    public static final AchievementTab TAB_ALLOYS = new AchievementTab("journey_alloys")
+            .setIcon(NMItems.coresteelIngot);
 
     public static final AchievementTab TAB_STATIONS = new AchievementTab("journey_stations") {
         @Override
@@ -105,14 +74,8 @@ public final class JourneyAchievementTabs {
     public static final AchievementTab TAB_GREAT_JOURNEY = new AchievementTab("journey_expedition") {
         @Override
         public Icon genAchievementIcon(int mapX, int mapY, int windowX, int windowY) {
-            int cx = windowX + 288 >> 4;
-            int band = Math.floorMod(cx + mapX, 25);
             GL11.glColor4f(0.60F, 0.60F, 0.64F, 1.0F);
-            if (band < 5) return Block.mycelium.getIcon(0, 0);
-            if (band < 10) return Block.sandStone.getIcon(0, 0);
-            if (band < 15) return Block.cobblestoneMossy.getIcon(0, 0);
-            if (band < 20) return Block.blockLapis.getIcon(0, 0);
-            return Block.ice.getIcon(0, 0);
+            return BTWBlocks.aestheticOpaque.getIcon(0, AestheticOpaqueBlock.SUBTYPE_ENDER_BLOCK);
         }
     }.setIcon(Item.minecartEmpty);
 

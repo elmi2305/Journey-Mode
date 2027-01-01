@@ -3,7 +3,10 @@ package com.itlesports.nightmaremode.integration.emi;
 import btw.item.BTWItems;
 import btw.item.BTWTags;
 import api.item.tag.TagInstance;
+import com.itlesports.nightmaremode.agriculture.FlowerCross;
+import com.itlesports.nightmaremode.agriculture.JourneyFlower;
 import com.itlesports.nightmaremode.block.NMBlocks;
+import com.itlesports.nightmaremode.block.blocks.BlockJourneyFlower;
 import com.itlesports.nightmaremode.block.blocks.templates.NMBlock;
 import com.itlesports.nightmaremode.crafting.manager.BrewingStandRecipeManager;
 import com.itlesports.nightmaremode.crafting.manager.CisternRecipeManager;
@@ -29,6 +32,7 @@ import emi.dev.emi.emi.api.recipe.EmiRecipeCategory;
 import emi.dev.emi.emi.api.recipe.EmiCraftingRecipe;
 import emi.dev.emi.emi.api.stack.EmiIngredient;
 import emi.dev.emi.emi.api.stack.EmiStack;
+import emi.dev.emi.emi.api.stack.ItemEmiStack;
 import emi.dev.emi.emi.data.EmiData;
 import emi.dev.emi.emi.data.EmiRemoveFromIndex;
 import emi.dev.emi.emi.recipe.EmiBrewingRecipe;
@@ -53,6 +57,8 @@ public final class NightmareEmiRegistry {
             new ResourceLocation("nightmare", "cistern"), EmiStack.of(Item.cauldron));
     public static final EmiRecipeCategory ENDER_ASSEMBLER = new EmiRecipeCategory(
             new ResourceLocation("nightmare", "ender_assembler"), EmiStack.of(NMBlocks.enderAssembler));
+    public static final EmiRecipeCategory FLOWER_CROSSBREEDING = new EmiRecipeCategory(
+            new ResourceLocation("nightmare", "flower_crossbreeding"), EmiStack.of(JourneyFlower.PINKBELL.flower));
     public static final EmiRecipeCategory WASHING = new EmiRecipeCategory(
             new ResourceLocation("nightmare", "washing"), EmiStack.of(Item.bucketWater));
     public static final EmiRecipeCategory MISC = new EmiRecipeCategory(
@@ -86,6 +92,12 @@ public final class NightmareEmiRegistry {
         registry.addWorkstation(COMPOUND_BREWING, EmiStack.of(Item.brewingStand));
         registry.addWorkstation(COMPOUND_BREWING, EmiStack.of(NMBlocks.alchemicalColumn));
         registry.addCategory(ENDER_ASSEMBLER);
+        registry.removeEmiStacks(stack -> {
+            if (!(stack instanceof ItemEmiStack) || stack.isEmpty()) return false;
+            int id = stack.getItemStack().itemID;
+            return id >= 0 && id < Block.blocksList.length && Block.blocksList[id] instanceof BlockJourneyFlower;
+        });
+        registry.addCategory(FLOWER_CROSSBREEDING);
         registry.addCategory(WASHING);
         registry.addCategory(MISC);
         registry.addCategory(TUNGSTEN_FORGE);
@@ -108,6 +120,13 @@ public final class NightmareEmiRegistry {
         registry.addWorkstation(WASHING, EmiStack.of(Item.bucketWater));
 
         registry.addDeferredRecipes(addRecipe -> {
+            for (FlowerCross cross : FlowerCross.HYBRIDS) {
+                addRecipe.accept(new EmiFlowerCrossRecipe(cross));
+            }
+            for (JourneyFlower flower : JourneyFlower.values()) {
+                FlowerCross propagation = FlowerCross.find(flower, flower);
+                if (propagation != null) addRecipe.accept(new EmiFlowerCrossRecipe(propagation));
+            }
             addRecipe.accept(new EmiTungstenForgeRecipe());
             addRecipe.accept(baiting("nickel", NMItems.nickelFishingPole, NMItems.nickelFishingPoleBaited));
             addRecipe.accept(baiting("iron", NMItems.ironFishingPole, NMItems.ironFishingPoleBaited));

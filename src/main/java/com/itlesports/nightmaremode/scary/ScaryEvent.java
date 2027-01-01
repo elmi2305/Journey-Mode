@@ -10,7 +10,9 @@ public enum ScaryEvent {
     MENU_LABELS("menu-labels"), MENU_BLACKOUT("menu-blackout"), MENU_EXIT_SPAM("menu-exit-spam"),
     CHAT_ACHIEVEMENT("chat-achievement"), CHAT_COMMAND("chat-command"), CHAT_TIME("chat-time"),
     CHAT_SCREENSHOT("chat-screenshot"), CHAT_GAMEMODE("chat-gamemode"),
-    DISCORD_NOTIFICATION("discord-notification"), STEAM_NOTIFICATION("steam-notification");
+    DISCORD_NOTIFICATION("discord-notification"), STEAM_NOTIFICATION("steam-notification"),
+    HORIZON_WAVER("horizon-waver"), HORIZON_WAVER_EYES("horizon-waver-eyes"),
+    ACHIEVEMENT_REMOVED("achievement-removed"), TAB_NULL("tab-null");
 
     public final String id;
 

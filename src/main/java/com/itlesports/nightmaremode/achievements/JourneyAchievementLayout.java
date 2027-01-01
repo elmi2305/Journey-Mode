@@ -247,7 +247,7 @@ public final class JourneyAchievementLayout {
     }
 
     // =========================================================================
-    // TAB 2 — FISHING (already 0 errors, 0 warnings!)
+    // TAB 2 — FISHING
     // =========================================================================
     private static void layoutTab2Fishing() {
         AchievementTab t = TAB_FISHING;
@@ -256,79 +256,77 @@ public final class JourneyAchievementLayout {
         place(t, BAIT_FISHING_ROD, 1, 0, CRAFT_BONE_HOOK);
         place(t, JM_FIRST_FISH, 2, 0, BAIT_FISHING_ROD);
 
-        // Rod Progression Ladder (row -2)
-        place(t, JM_NICKEL_ROD, 2, -2, BAIT_FISHING_ROD);
-        place(t, CRAFT_IRON_ROD, 3, -2, JM_NICKEL_ROD);
+        // Crafted tackle is independent of the Fisherman's trade levels.
+        place(t, JM_FISH_WIDE_HOOK, -1, 0, CRAFT_BONE_HOOK);
+        place(t, JM_FISH_TWIN_HOOK, -1, -1, CRAFT_BONE_HOOK, IFHY_NICKEL_INGOT);
+        place(t, JM_FISH_DEPTH_WINCH, -1, -2, IFHY_NICKEL_INGOT);
+        place(t, JM_FISH_SKIMMER, -1, -3, JM_ETCHED_PLATINUM);
+
+        place(t, JM_NICKEL_ROD, 2, -3, BAIT_FISHING_ROD, IFHY_NICKEL_INGOT);
+        place(t, JM_NETHER_ROD, 2, -4, BAIT_FISHING_ROD, ENTER_NETHER);
+        place(t, JM_TUNGSTEN_ROD, 3, -4, JM_NETHER_ROD, JM_TUNGSTEN_INGOT);
+        place(t, JM_FISH_LAVAFISH, 3, -5, JM_NETHER_ROD);
+
+        // Fisherman offers, in order of profession level.
+        place(t, CRAFT_IRON_ROD, 3, -2, BAIT_FISHING_ROD);
         place(t, JM_DIAMOND_ROD, 4, -2, CRAFT_IRON_ROD);
         place(t, JM_STEEL_ROD, 5, -2, JM_DIAMOND_ROD);
-        place(t, JM_NETHER_ROD, 3, -3, CRAFT_IRON_ROD);
-        place(t, JM_TUNGSTEN_ROD, 4, -3, JM_NETHER_ROD);
-
-        // Attachments (row -1)
         place(t, JM_FISH_BELL, 3, -1, JM_FIRST_FISH);
         place(t, JM_FISH_LURE, 4, -1, JM_FISH_BELL);
         place(t, JM_FISH_AUTO_REEL, 5, -1, JM_FISH_LURE);
         place(t, JM_FISH_RARE_LURE, 6, -1, JM_FISH_AUTO_REEL);
-        place(t, JM_FISH_TWIN_HOOK, 7, -1, JM_FISH_RARE_LURE);
-        place(t, JM_FISH_DEPTH_WINCH, 8, -1, JM_FISH_TWIN_HOOK);
-        place(t, JM_FISH_WIDE_HOOK, 9, -1, JM_FISH_DEPTH_WINCH);
-        place(t, JM_FISH_SKIMMER, 10, -1, JM_FISH_WIDE_HOOK);
+        place(t, JM_ARMOR_ANGLER, -1, 1, JM_FIRST_FISH);
+        place(t, JOURNEY_MASTER_FISHERMAN, -1, 2, JM_FIRST_FISH);
+        place(t, JM_FISHING_ESSENCE, -2, 2, JOURNEY_MASTER_FISHERMAN);
 
-        // Biome Trophy Fish (row 1)
-        place(t, JM_FISH_GOLDEN_CARP, 3, 1, JM_FIRST_FISH);
-        place(t, JM_FISH_ALLIGATOR_GAR, 4, 1, JM_FISH_GOLDEN_CARP);
-        place(t, JM_FISH_ARAPAIMA, 5, 1, JM_FISH_ALLIGATOR_GAR);
-        place(t, JM_FISH_FROSTFISH, 6, 1, JM_FISH_ARAPAIMA);
-        place(t, JM_FISH_DUNE_KOI, 7, 1, JM_FISH_FROSTFISH);
-        place(t, JM_FISH_LAVAFISH, 8, 1, JM_FISH_DUNE_KOI);
-
-        // Fisherman Villager & Angler Armor (row 2)
-        place(t, JM_ARMOR_ANGLER, 2, 2, JM_FIRST_FISH);
-        place(t, JOURNEY_MASTER_FISHERMAN, 3, 2, JM_ARMOR_ANGLER);
-        place(t, JM_FISHING_ESSENCE, 4, 2, JOURNEY_MASTER_FISHERMAN);
-
-        // Deep Ocean Chain & Giant Squid (ANY ocean, row 0)
+        // Ocean catches by depth. Pearls and giant squid are independent rewards.
         place(t, JM_FISH_JELLYFISH, 3, 0, JM_FIRST_FISH);
-        place(t, JM_FISH_PUFFERFISH, 4, 0, JM_FISH_JELLYFISH);
-        place(t, JM_FISH_BABY_SQUID, 5, 0, JM_FISH_PUFFERFISH);
-        place(t, JM_FISH_ELECTRIC_EEL, 6, 0, JM_FISH_BABY_SQUID);
-        place(t, JM_FISH_STONEFISH, 7, 0, JM_FISH_ELECTRIC_EEL);
-        place(t, JM_FISH_LIONFISH, 8, 0, JM_FISH_STONEFISH);
-        place(t, JM_FISH_SWORDFISH, 9, 0, JM_FISH_LIONFISH);
-        place(t, JM_FISH_SUNFISH, 10, 0, JM_FISH_SWORDFISH);
-        place(t, JM_FISH_BLOBFISH, 11, 0, JM_FISH_SUNFISH);
-        place(t, JM_FISH_ANGLERFISH, 12, 0, JM_FISH_BLOBFISH);
-        place(t, JM_FISH_OARFISH, 13, 0, JM_FISH_ANGLERFISH);
-        place(t, JM_FISH_PEARL, 14, 0, JM_FISH_OARFISH);
-        place(t, JM_GIANT_SQUID, 14, 1, JM_FISH_OARFISH);
+        place(t, JM_FISH_BABY_SQUID, 4, 0, JM_FISH_JELLYFISH);
+        place(t, JM_FISH_STONEFISH, 5, 0, JM_FISH_BABY_SQUID);
+        place(t, JM_FISH_LIONFISH, 6, 0, JM_FISH_STONEFISH);
+        place(t, JM_FISH_SUNFISH, 7, 0, JM_FISH_LIONFISH);
+        place(t, JM_FISH_BLOBFISH, 8, 0, JM_FISH_SUNFISH);
+        place(t, JM_FISH_ANGLERFISH, 9, 0, JM_FISH_BLOBFISH);
+        place(t, JM_FISH_OARFISH, 10, 0, JM_FISH_ANGLERFISH);
+        place(t, JM_GIANT_SQUID, 11, 0, JM_FISH_OARFISH);
+        place(t, JM_FISH_PEARL, 9, 1, JM_FISH_BLOBFISH);
+        place(t, JM_FISH_SWORDFISH, 7, 1, JM_FISH_LIONFISH);
+        place(t, JM_FISH_PUFFERFISH, 4, 1, JM_FISH_JELLYFISH);
+
+        // A catch in one habitat shouldn't require a tour of the others.
+        place(t, JM_FISH_GOLDEN_CARP, 3, 2, JM_FIRST_FISH);
+        place(t, JM_FISH_ALLIGATOR_GAR, 3, 3, JM_FIRST_FISH);
+        place(t, JM_FISH_ELECTRIC_EEL, 4, 3, JM_FISH_ALLIGATOR_GAR);
+        place(t, JM_FISH_ARAPAIMA, 3, 4, JM_FIRST_FISH);
+        place(t, JM_FISH_FROSTFISH, 1, 3, JM_FIRST_FISH);
+        place(t, JM_FISH_DUNE_KOI, 1, 4, JM_FIRST_FISH);
     }
 
     // =========================================================================
-    // TAB 3 — THE NETHER (clean fan off HARDMODE, zero collisions)
+    // TAB 3 — THE NETHER
     // =========================================================================
     private static void layoutTab3Nether() {
         AchievementTab t = TAB_NETHER;
 
         place(t, HARDMODE, 0, 0, ENTER_NETHER);
 
-        // Upper: Surface Nether Sludge -> Hellforge + Tungsten -> Tungsten Forge -> High-Speed Rail
-        place(t, JM_NETHER_SLUDGE, 0, -3, HARDMODE);
-        place(t, CRAFT_HELLFORGE, 1, -3, JM_NETHER_SLUDGE);
-        place(t, JM_TUNGSTEN_FORGE, 2, -3, CRAFT_HELLFORGE, JM_TUNGSTEN_INGOT);
-        place(t, JM_TUNGSTEN_INGOT, 2, -1, HARDMODE);
-        place(t, JM_HIGH_SPEED_RAIL, 3, -1, JM_TUNGSTEN_INGOT);
-        place(t, JM_TEMPERSTEEL, 3, -2, JM_TUNGSTEN_INGOT, JM_VOLCANIC_CALDERA, JM_GLACIAL_FROSTPEAK);
+        // Milling supplies both the forge and the fuel branches.
+        place(t, GET_GROUND_NETHERRACK, 1, 0, HARDMODE);
+        place(t, JM_NETHER_SLUDGE, 2, 1, GET_GROUND_NETHERRACK);
+        place(t, CRAFT_HELLFORGE, 3, 1, JM_NETHER_SLUDGE);
+        place(t, MAKE_HELLFIRE_DUST, 3, 0, GET_GROUND_NETHERRACK);
+        place(t, CRAFT_NETHER_COAL, 4, 0, MAKE_HELLFIRE_DUST);
+        place(t, CRAFT_SOUL_URN, 5, 0, CRAFT_NETHER_COAL);
 
-        // Center spine: Blaze -> Brew Powder + Brimstone -> Hellfire -> Soul Urn
-        place(t, FIND_BLAZE_ROD, 1, 0, HARDMODE);
-        place(t, JM_BREW_POWDER, 1, 1, FIND_BLAZE_ROD);
-        place(t, FILTER_BRIMSTONE, 2, 0, FIND_BLAZE_ROD);
-        place(t, CRAFT_GUNPOWDER, 3, 0, FILTER_BRIMSTONE);
-        place(t, CRAFT_TNT, 4, 0, CRAFT_GUNPOWDER);
-        place(t, GET_GROUND_NETHERRACK, 5, 0, CRAFT_TNT);
-        place(t, MAKE_HELLFIRE_DUST, 6, 0, GET_GROUND_NETHERRACK);
-        place(t, CRAFT_NETHER_COAL, 7, 0, MAKE_HELLFIRE_DUST);
-        place(t, CRAFT_SOUL_URN, 8, 0, CRAFT_NETHER_COAL);
+        place(t, FIND_BLAZE_ROD, 3, -4, HARDMODE);
+        place(t, JM_TUNGSTEN_INGOT, 1, -2, HARDMODE);
+        place(t, JM_TUNGSTEN_FORGE, 3, -2, JM_TUNGSTEN_INGOT, MAKE_HELLFIRE_DUST, FIND_BLAZE_ROD);
+        place(t, JM_HIGH_SPEED_RAIL, 2, -3, JM_TUNGSTEN_INGOT);
+        place(t, JM_TEMPERSTEEL, 4, -2, JM_TUNGSTEN_FORGE, JM_VOLCANIC_CALDERA, JM_GLACIAL_FROSTPEAK);
+
+        place(t, FILTER_BRIMSTONE, -1, -1, HARDMODE);
+        place(t, CRAFT_GUNPOWDER, -2, -1, FILTER_BRIMSTONE);
+        place(t, CRAFT_TNT, -3, -1, CRAFT_GUNPOWDER);
 
         // Lower fan off HARDMODE (left wing clear of col 1!)
         place(t, SLEEP_NETHER, -1, 1, HARDMODE);
@@ -358,99 +356,102 @@ public final class JourneyAchievementLayout {
     private static void layoutTab4Chemistry() {
         AchievementTab t = TAB_CHEMISTRY;
 
-        // Potion bases fan cleanly from JM_POTION_BASE (0,-2)
-        place(t, JM_POTION_BASE, 0, -2, JM_BREW_POWDER);
-        place(t, JM_NIGHT_BASE, 1, -4, JM_POTION_BASE);
-        place(t, JM_MINERS_TONIC, 2, -4, JM_NIGHT_BASE);
-        place(t, JM_FIRE_BASE, 1, -3, JM_POTION_BASE);
-        place(t, JM_FIREWALKERS_DRAFT, 2, -3, JM_FIRE_BASE);
-        place(t, JM_BITTER_BASE, 1, -2, JM_POTION_BASE);
-        place(t, JM_HEAT_RELIEF_TONIC, 1, -1, JM_POTION_BASE);
-        place(t, JM_WAYFARERS_DRAUGHT, 1, -5, JM_POTION_BASE);
-        place(t, JM_EXPEDITION_INFUSION, 2, -5, JM_WAYFARERS_DRAUGHT);
+        // The cistern also makes brew powder from fish, before a fortress visit.
+        place(t, JM_BREW_POWDER, 0, 0, IFHY_CISTERN);
+        place(t, JM_POTION_BASE, 1, -3, JM_BREW_POWDER);
+        place(t, JM_WAYFARERS_DRAUGHT, 2, -3, JM_POTION_BASE);
+        place(t, JM_HEAT_RELIEF_TONIC, 2, -4, JM_POTION_BASE);
+        place(t, JM_NIGHT_BASE, 1, -5, JM_BREW_POWDER);
+        place(t, JM_MINERS_TONIC, 2, -5, JM_NIGHT_BASE);
+        place(t, JM_FIRE_BASE, 1, -2, JM_BREW_POWDER);
+        place(t, JM_FIREWALKERS_DRAFT, 2, -2, JM_FIRE_BASE);
+        place(t, JM_BITTER_BASE, 1, -1, JM_BREW_POWDER);
+        place(t, JM_EXPEDITION_INFUSION, 3, -3, CRAFT_STEEL_INGOT);
 
-        // Acid / Etching / Platinum Catalyst
-        place(t, JM_HYDROCHLORIC_ACID, 0, 0, JM_BREW_POWDER);
-        place(t, JM_ETCHING_BATH, 1, 0, JM_HYDROCHLORIC_ACID);
-        place(t, JM_ETCHED_PLATINUM, 2, 0, JM_ETCHING_BATH);
-        place(t, JM_PLATINUM_CATALYST, 3, 0, JM_ETCHED_PLATINUM);
+        // Etching and carbon processing meet at the platinum catalyst.
+        place(t, JM_HYDROCHLORIC_ACID, 1, 0, JM_BREW_POWDER);
+        place(t, JM_ETCHING_BATH, 2, 0, JM_HYDROCHLORIC_ACID);
+        place(t, JM_ETCHED_PLATINUM, 3, 0, JM_ETCHING_BATH, JM_PLATINUM_INGOT);
+        place(t, JM_PLATINUM_CATALYST, 4, 1, JM_ETCHED_PLATINUM, JM_CARBON_PLATE);
 
-        // Signal Alloy (Brine Cistern) & Safety Clutch (Signal + Cobalt + Crystal Lens)
-        place(t, JM_SIGNAL_ALLOY, 5, 0, IFHY_CISTERN);
-        place(t, JM_COBALT_INGOT, 4, 1, JM_ETCHING_BATH);
-        place(t, JM_SAFETY_CLUTCH, 5, 1, JM_SIGNAL_ALLOY, JM_COBALT_INGOT, JM_CRYSTAL_LENS);
-        place(t, JM_DEEP_CORE_EXTRACTOR, 3, 2, JM_COBALT_INGOT);
-        place(t, JM_REINFORCED_GEARBOX, 5, 2, JM_COBALT_INGOT, JM_CRYSTAL_PRECISION_GEAR);
+        place(t, JM_GRAPHITE, 1, 2, JM_BREW_POWDER);
+        place(t, JM_REFRACTORY_GRAPHITE, 2, 2, JM_GRAPHITE);
+        place(t, JM_BOTTLED_AMMONIA, 1, 4, JM_BREW_POWDER);
+        place(t, JM_CARBON_SUSPENSION, 2, 3, JM_GRAPHITE, JM_BOTTLED_AMMONIA);
+        place(t, JM_CARBON_PLATE, 3, 3, JM_CARBON_SUSPENSION);
+        place(t, JM_GRAPHITE_FIBER, 4, 3, JM_CARBON_PLATE);
+        place(t, JM_BREWING_INTERFACE, 3, 4, JM_CARBON_SUSPENSION);
+        place(t, JM_ALCHEMICAL_COLUMN, 5, 4, JM_BREWING_INTERFACE, JM_COBALT_INGOT, JM_INGOT_QUARTZGLASS);
+        place(t, JM_EXPEDITION_AIR_PUMP, 3, 5, JM_CARBON_SUSPENSION, IFHY_NICKEL_INGOT);
 
-        // Graphite & Carbon Suspension -> Brewing Interface (uses filterCartridge + insulatedSeal!)
-        place(t, JM_GRAPHITE, 0, 3, JM_BREW_POWDER);
-        place(t, JM_REFRACTORY_GRAPHITE, 1, 3, JM_GRAPHITE);
-        place(t, JM_BOTTLED_AMMONIA, 0, 5, JM_BREW_POWDER);
-        place(t, JM_CARBON_SUSPENSION, 1, 4, JM_GRAPHITE, JM_BOTTLED_AMMONIA);
-        place(t, JM_CARBON_PLATE, 2, 4, JM_CARBON_SUSPENSION);
-        place(t, JM_GRAPHITE_FIBER, 3, 4, JM_CARBON_PLATE);
-        place(t, JM_BREWING_INTERFACE, 2, 5, JM_CARBON_SUSPENSION);
-        place(t, JM_ALCHEMICAL_COLUMN, 3, 5, JM_BREWING_INTERFACE);
+        place(t, JM_COBALT_INGOT, 5, -1, JM_ETCHING_BATH);
+        place(t, JM_DEEP_CORE_EXTRACTOR, 6, -2, JM_COBALT_INGOT, JM_TERRAIN_EXTRACTOR);
+        place(t, JM_REINFORCED_GEARBOX, 6, -1, JM_COBALT_INGOT, JM_CRYSTAL_PRECISION_GEAR);
+        place(t, JM_SIGNAL_ALLOY, 7, 0, IFHY_CISTERN);
+        place(t, JM_SAFETY_CLUTCH, 6, 0, JM_SIGNAL_ALLOY, JM_COBALT_INGOT, JM_CRYSTAL_LENS);
 
-        // Soil Crystals, Sap Tapping, Air Pump & Miner Drills
-        place(t, JM_CHEMISTRY_CRYSTALS, 0, 6, JM_BREW_POWDER);
-        place(t, JM_SAP_TAPPING, 0, 7, JM_BREW_POWDER);
-        place(t, JM_EXPEDITION_AIR_PUMP, 0, 8, JM_BREW_POWDER);
-        place(t, JM_MINER_DRILL_T1, 0, 9, JM_BREW_POWDER);
-        place(t, JM_MINER_DRILL_T2, 1, 9, JM_MINER_DRILL_T1);
-        place(t, JM_MINER_DRILL_T3, 2, 9, JM_MINER_DRILL_T2);
-        place(t, JM_MINER_DRILL_T4, 3, 9, JM_MINER_DRILL_T3);
+        place(t, JM_CHEMISTRY_CRYSTALS, -1, 1, JM_BREW_POWDER);
+        place(t, JM_SAP_TAPPING, -1, 2, JM_BREW_POWDER);
+        place(t, JM_MINER_DRILL_T1, 1, 6, JM_TUNGSTEN_INGOT, JM_CRYSTAL_PRECISION_GEAR);
+        place(t, JM_MINER_DRILL_T2, 2, 6, JM_MINER_DRILL_T1);
+        place(t, JM_MINER_DRILL_T3, 3, 6, JM_MINER_DRILL_T2);
+        place(t, JM_MINER_DRILL_T4, 4, 6, JM_MINER_DRILL_T3, CONVERT_SOULFORGE);
     }
 
     // =========================================================================
-    // TAB 5 — ALLOYS & ARMORY (already 0 errors, 0 warnings!)
+    // TAB 5 — ALLOYS & ARMORY
     // =========================================================================
     private static void layoutTab5Alloys() {
         AchievementTab t = TAB_ALLOYS;
 
-        place(t, JM_INGOT_CARBON_IRON, 0, 0, CRAFT_IRON_INGOT);
-        place(t, JM_ARMOR_CARBON_IRON, 1, 0, JM_INGOT_CARBON_IRON);
-        place(t, JM_INGOT_REINFORCED_IRON, 0, 1, CRAFT_IRON_INGOT);
-        place(t, JM_ARMOR_REINFORCED_IRON, 1, 1, JM_INGOT_REINFORCED_IRON);
-        place(t, JM_ARMOR_NICKEL, 0, 2, IFHY_NICKEL_INGOT);
-        place(t, JM_ARMOR_GLASS, 0, 3, CRAFT_OVEN);
-        place(t, JM_INGOT_QUARTZGLASS, 0, 4, JM_NETHER_SLUDGE);
-        place(t, JM_ARMOR_QUARTZGLASS, 1, 4, JM_INGOT_QUARTZGLASS);
+        // Early materials
+        place(t, JM_ARMOR_GLASS, 0, 0, CRAFT_OVEN);
+        place(t, JM_INGOT_CARBON_IRON, 0, 1, CRAFT_IRON_INGOT);
+        place(t, JM_ARMOR_CARBON_IRON, 1, 1, JM_INGOT_CARBON_IRON);
+        place(t, JM_INGOT_REINFORCED_IRON, 0, 2, CRAFT_IRON_INGOT);
+        place(t, JM_ARMOR_REINFORCED_IRON, 1, 2, JM_INGOT_REINFORCED_IRON);
+        place(t, JM_ARMOR_NICKEL, 0, 3, IFHY_NICKEL_INGOT);
+        place(t, EQUIP_DIAMOND_ARMOR, 0, 4, CRAFT_DIAMOND_INGOT);
         place(t, JM_INGOT_VERDANT, 0, 5, FIND_DIAMONDS);
         place(t, JM_ARMOR_VERDANT, 1, 5, JM_INGOT_VERDANT);
 
-        place(t, JM_ARMOR_COBALT, 3, 0, JM_COBALT_INGOT);
-        place(t, JM_ARMOR_GRAPHITE, 3, 1, JM_GRAPHITE_FIBER);
-        place(t, JM_ARMOR_SIGNAL, 3, 2, JM_SIGNAL_ALLOY);
-        place(t, JM_INGOT_AZURE, 3, 3, IFHY_CISTERN);
-        place(t, JM_ARMOR_AZURE, 4, 3, JM_INGOT_AZURE);
-        place(t, JM_INGOT_PRISMATIC, 3, 4, JM_CRYSTAL_SHARD);
-        place(t, JM_ARMOR_PRISMATIC, 4, 4, JM_INGOT_PRISMATIC);
-        place(t, JM_ARMOR_REFINED_PRISMA, 5, 4, JM_ARMOR_PRISMATIC);
+        // Cistern and crystal alloys
+        place(t, JM_ARMOR_SIGNAL, 3, 0, JM_SIGNAL_ALLOY);
+        place(t, JM_INGOT_AZURE, 3, 1, IFHY_CISTERN);
+        place(t, JM_ARMOR_AZURE, 4, 1, JM_INGOT_AZURE);
+        place(t, JM_INGOT_PRISMATIC, 3, 2, JM_CRYSTAL_SHARD);
+        place(t, JM_ARMOR_PRISMATIC, 4, 2, JM_INGOT_PRISMATIC);
+        place(t, JM_ARMOR_REFINED_PRISMA, 5, 2, JM_ARMOR_PRISMATIC);
+        place(t, JM_INGOT_QUARTZGLASS, 3, 3, JM_NETHER_SLUDGE);
+        place(t, JM_ARMOR_QUARTZGLASS, 4, 3, JM_INGOT_QUARTZGLASS);
+        place(t, JM_ARMOR_COBALT, 3, 4, JM_COBALT_INGOT);
+        place(t, JM_ARMOR_GRAPHITE, 3, 5, JM_GRAPHITE_FIBER);
+        place(t, JM_ARMOR_PLATINUM, 3, 6, JM_PLATINUM_INGOT);
 
+        // Nether and post-Wither metals
         place(t, JM_ARMOR_TUNGSTEN, 6, 0, JM_TUNGSTEN_INGOT);
         place(t, JM_INGOT_BLACKGLASS, 6, 1, JM_TUNGSTEN_INGOT);
         place(t, JM_ARMOR_BLACKGLASS, 7, 1, JM_INGOT_BLACKGLASS);
-        place(t, JM_ARMOR_CORESTEEL, 6, 2, JM_CORESTEEL_INGOT);
-        place(t, JM_ARMOR_PLATINUM, 6, 3, JM_PLATINUM_INGOT);
-        place(t, EQUIP_DIAMOND_ARMOR, 6, 4, CRAFT_DIAMOND_INGOT);
-        place(t, JM_ARMOR_REFINED_DIAMOND, 7, 4, CRAFT_REFINED_DIAMOND);
-        place(t, JM_ARMOR_TEMPERSTEEL, 6, 5, JM_TEMPERSTEEL);
-        place(t, EQUIP_BLOOD_ARMOR, 6, 6, BLOOD_INGOT);
+        place(t, JM_ARMOR_TEMPERSTEEL, 6, 2, JM_TEMPERSTEEL);
+        place(t, JM_ARMOR_CORESTEEL, 6, 3, JM_CORESTEEL_INGOT);
+        place(t, JM_ARMOR_REFINED_DIAMOND, 6, 4, CRAFT_REFINED_DIAMOND);
+        place(t, EQUIP_BLOOD_ARMOR, 6, 5, BLOOD_INGOT);
+        place(t, EQUIP_STEEL_ARMOR, 6, 6, CRAFT_STEEL_INGOT);
+        place(t, JM_ARMOR_DARK, 6, 7, JM_DARK_INGOT);
+        place(t, JM_ARMOR_DEADZONE, 6, 8, JM_DEADZONE_ALLOY);
 
-        place(t, EQUIP_STEEL_ARMOR, 9, 0, CRAFT_STEEL_INGOT);
-        place(t, JM_ARMOR_DARK, 9, 1, JM_DARK_INGOT);
-        place(t, JM_ARMOR_DEADZONE, 9, 2, JM_DEADZONE_ALLOY);
-        place(t, JM_ARMOR_SUN, 9, 3, JM_HEAT_RESISTANT_ARMOR);
-        place(t, JM_ARMOR_GRAVITITE, 9, 4, JM_GRAVITITE_ORE);
-        place(t, JM_ARMOR_SOLAR_QUARTZ, 9, 5, JM_SOLAR_QUARTZ);
-        place(t, JM_ARMOR_ABYSS, 9, 6, JM_ABYSS_NODE);
-        place(t, JM_ARMOR_CRYOLITE, 10, 4, JM_CRYOLITE);
-        place(t, JM_ARMOR_AETHER, 10, 5, JM_AETHER_CHUNK);
+        // Expedition regions in travel order
+        place(t, JM_ARMOR_SUN, 9, 0, JM_HEAT_RESISTANT_ARMOR);
+        place(t, JM_ARMOR_GRAVITITE, 9, 1, JM_GRAVITITE_ORE);
+        place(t, JM_ARMOR_SOLAR_QUARTZ, 9, 2, JM_SOLAR_QUARTZ);
+        place(t, JM_ARMOR_AETHER, 9, 3, JM_AETHER_CHUNK);
+        place(t, JM_ARMOR_ABYSS, 9, 4, JM_ABYSS_NODE);
+        place(t, JM_ARMOR_CRYOLITE, 9, 5, JM_CRYOLITE);
 
-        place(t, JM_ARMOR_QUICKSILVER, 12, 0, JM_SEALED_QUICKSILVER);
-        place(t, JM_ARMOR_ANCHOR, 12, 1, JM_ENDSTONE_CERAMIC);
-        place(t, JM_ARMOR_PHASE_STEEL, 12, 2, JM_PHASE_STEEL);
+        // Outer End
+        place(t, JM_ARMOR_QUICKSILVER, 11, 0, JM_SEALED_QUICKSILVER);
+        place(t, JM_ARMOR_ANCHOR, 11, 1, JM_ENDSTONE_CERAMIC);
+        place(t, JM_ARMOR_PHASE_STEEL, 11, 2, JM_PHASE_STEEL);
     }
 
     // =========================================================================
@@ -491,14 +492,14 @@ public final class JourneyAchievementLayout {
         place(t, JM_SAW_DEADZONE, 3, 4, JM_SAW_STEEL, JM_DEADZONE_ALLOY);
         place(t, JM_SAW_ENDER, 4, 4, JM_SAW_DEADZONE, JM_PHASE_STEEL);
 
-        // Hammer Anvils Ladder (row 6) + Auto-Anvil Upgrades directly below Iron Anvil (row 7)!
-        place(t, JM_ANVIL_NETHERRACK, 0, 6, JM_HAMMER_ANVIL);
-        place(t, JM_ANVIL_LITHIUM, 1, 6, JM_ANVIL_NETHERRACK, IFHY_LITHIUM_REFINED);
-        place(t, JM_ANVIL_IRON, 2, 6, JM_ANVIL_LITHIUM);
-        place(t, JM_ANVIL_DIAMOND, 3, 6, JM_ANVIL_IRON, CRAFT_DIAMOND_INGOT);
-        place(t, JM_ANVIL_CORESTEEL, 4, 6, JM_ANVIL_DIAMOND, JM_CORESTEEL_INGOT);
-        place(t, JM_ANVIL_PLATINUM, 5, 6, JM_ANVIL_CORESTEEL, JM_PLATINUM_INGOT);
-        place(t, JM_ANVIL_GLASS, 6, 6, JM_HAMMER_ANVIL);
+        // Diamond, coresteel and automation upgrades branch from the iron anvil.
+        place(t, JM_ANVIL_NETHERRACK, 0, 6, ENTER_NETHER);
+        place(t, JM_ANVIL_LITHIUM, 1, 6, IFHY_LITHIUM_REFINED);
+        place(t, JM_ANVIL_IRON, 2, 6, CRAFT_IRON_INGOT, CRAFT_CAULDRON);
+        place(t, JM_ANVIL_DIAMOND, 3, 5, JM_ANVIL_IRON, CRAFT_DIAMOND_INGOT);
+        place(t, JM_ANVIL_CORESTEEL, 3, 6, JM_ANVIL_IRON, JM_CORESTEEL_INGOT);
+        place(t, JM_ANVIL_PLATINUM, 4, 6, JM_ANVIL_CORESTEEL, JM_PLATINUM_INGOT);
+        place(t, JM_ANVIL_GLASS, 0, 7, JM_HAMMER_ANVIL);
 
         place(t, JM_ANVIL_UPG_SIGNAL, 2, 7, JM_ANVIL_IRON, JM_SIGNAL_ALLOY);
         place(t, JM_ANVIL_UPG_BLOOD, 3, 7, JM_ANVIL_UPG_SIGNAL, BLOOD_INGOT);

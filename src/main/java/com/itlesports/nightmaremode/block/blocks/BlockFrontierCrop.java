@@ -30,8 +30,10 @@ public final class BlockFrontierCrop extends CropsBlock {
     }
 
     @Override protected boolean canGrowOnBlock(World world, int x, int y, int z) {
-        return CropHabitat.accepts(dimension, world.provider.dimensionId, x, z)
-                && world.getBlockId(x, y, z) == soil.get().blockID;
+        if (!CropHabitat.accepts(dimension, world.provider.dimensionId, x, z)) return false;
+        int id = world.getBlockId(x, y, z);
+        return id == soil.get().blockID
+                || (dimension == -1 && NMBlocks.netherPlanter != null && id == NMBlocks.netherPlanter.blockID);
     }
 
     @Override public void updateTick(World world, int x, int y, int z, Random random) {

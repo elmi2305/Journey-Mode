@@ -83,6 +83,7 @@ public class BlockNetherFarmland extends FarmlandBlock {
 
     @Override
     public void notifyOfPlantAboveRemoved(World world, int x, int y, int z, Block plant) {
+        if (plant instanceof BlockJourneyFlower) return;
         if (world.getBlockId(x, y + 1, z) != Block.tallGrass.blockID
                 && ((Boolean)world.getDifficultyParameter(api.world.difficulty.DifficultyParam.ShouldFarmlandRequireReTilling.class))) {
             this.revert(world, x, y, z);

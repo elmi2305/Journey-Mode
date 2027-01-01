@@ -42,7 +42,7 @@ public enum JourneyBiome {
     final int treesPerChunk;
     final int trunkHeight;
     final int[] crown;
-    Block terrain;
+    BlockJourneyTerrain terrain;
     BlockJourneyLog log;
     Block leaves, sapling, barkBox;
     Item barkItem;
@@ -153,6 +153,10 @@ public enum JourneyBiome {
     public boolean supportsTree(int blockId) {
         return blockId == this.terrain.blockID || blockId == Block.grass.blockID || blockId == Block.dirt.blockID
                 || this == DRY_FLATS && blockId == Block.sand.blockID;
+    }
+
+    public BlockJourneyTerrain terrainBlock() {
+        return this.terrain;
     }
 
     public Block saplingBlock() {

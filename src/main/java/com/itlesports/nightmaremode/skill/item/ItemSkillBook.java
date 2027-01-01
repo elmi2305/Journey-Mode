@@ -11,8 +11,6 @@ import net.minecraft.src.ItemStack;
 import net.minecraft.src.Minecraft;
 import net.minecraft.src.World;
 
-import java.util.List;
-
 public class ItemSkillBook extends NetherItem {
     private final SkillBookTier tier;
 
@@ -47,16 +45,6 @@ public class ItemSkillBook extends NetherItem {
             if (candidate != null && (best == null || candidate.level > best.level)) best = candidate;
         }
         return best;
-    }
-
-    @Override
-    public void addInformation(ItemStack stack, EntityPlayer player, List list, boolean advanced) {
-        super.addInformation(stack, player, list, advanced);
-        String dimensions = tier == SkillBookTier.PHASE ? "" : " (" + tier.maxWidth + "x" + tier.maxHeight + ")";
-        list.add("\u00a77Tier " + tier.level + " \u00b7 " + tier.size + dimensions);
-        if (tier != SkillBookTier.BASIC) {
-            list.add("\u00a77Unlocks extra layouts and themes");
-        }
     }
 
     @Override

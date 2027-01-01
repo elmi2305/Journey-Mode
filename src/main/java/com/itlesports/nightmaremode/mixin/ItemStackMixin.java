@@ -5,6 +5,8 @@ import com.itlesports.nightmaremode.util.DivingMaskAttachment;
 import com.itlesports.nightmaremode.item.items.ItemHammer;
 import com.itlesports.nightmaremode.item.items.ItemGlassArmor;
 import com.itlesports.nightmaremode.skill.SkillHandler;
+import com.itlesports.nightmaremode.skill.item.ItemSkillBook;
+import com.itlesports.nightmaremode.skill.item.SkillBookTier;
 import com.itlesports.nightmaremode.util.NMItemStackUtils;
 import com.itlesports.nightmaremode.util.NMFoodSpoilage;
 import net.minecraft.src.EntityLivingBase;
@@ -27,6 +29,13 @@ public class ItemStackMixin {
                                           CallbackInfoReturnable<java.util.List<String>> cir) {
         ItemStack stack = (ItemStack)(Object)this;
         java.util.List<String> tooltip = cir.getReturnValue();
+        SkillBookTier tier = ItemSkillBook.tierOf(stack);
+        if (tier != null) {
+            if (tier != SkillBookTier.BASIC) {
+                tooltip.add(net.minecraft.src.EnumChatFormatting.DARK_AQUA + "Tier " + tier.level);
+            }
+            return;
+        }
         if (stack.itemID == com.itlesports.nightmaremode.block.NMBlocks.tungstenForge.blockID) {
             tooltip.add(net.minecraft.src.EnumChatFormatting.GRAY + net.minecraft.src.I18n.getString("tile.nmHellforgeBlock.fuel"));
         }

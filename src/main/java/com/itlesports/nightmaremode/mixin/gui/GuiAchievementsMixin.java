@@ -2,6 +2,7 @@ package com.itlesports.nightmaremode.mixin.gui;
 
 import api.achievement.AchievementHandler;
 import api.achievement.AchievementTab;
+import com.itlesports.nightmaremode.achievements.JourneyAchievementTabs;
 import com.itlesports.nightmaremode.client.JourneyAchievementGuiHelper;
 import com.itlesports.nightmaremode.client.JourneyAchievementGuiHelper.NodeState;
 import emi.dev.emi.emi.api.EmiApi;
@@ -45,7 +46,7 @@ public abstract class GuiAchievementsMixin extends GuiScreen {
     @Unique private static final ResourceLocation JM_TRADING_TEX = new ResourceLocation("btw", "textures/gui/trading.png");
     @Unique private static final ResourceLocation JM_DEFAULT_SHAPE = new ResourceLocation("btw", "textures/gui/achievement/shape/default.png");
 
-    @Unique private static final int JM_GRID = 27;
+    @Unique private static final int JM_GRID = JourneyAchievementTabs.GRID_SIZE;
     @Unique private static final int JM_HEADER_H = 17;
     @Unique private static final int JM_BORDER = 9;
     @Unique private static final int JM_TAB_W = 28;
@@ -148,6 +149,9 @@ public abstract class GuiAchievementsMixin extends GuiScreen {
 
     @Inject(method = "initGui", at = @At("TAIL"))
     private void jmInitGui(CallbackInfo ci) {
+        if (com.itlesports.nightmaremode.client.ScaryEvents.isAchievementTrapActive()) {
+            com.itlesports.nightmaremode.client.ScaryEvents.enterAchievementSilhouette();
+        }
         this.jmUpdateLayout();
         if (!JourneyAchievementGuiHelper.canUseDevReveal()) {
             jmDevRevealAll = false;
@@ -321,20 +325,26 @@ public abstract class GuiAchievementsMixin extends GuiScreen {
             GL11.glEnable(GL11.GL_SCISSOR_TEST);
             this.jmApplyScissor(this.jmMapLeft, this.jmMapTop, this.jmMapW, this.jmMapH);
 
-            this.jmDrawTiledBackground(tab);
+            boolean scaryEyesBg = com.itlesports.nightmaremode.client.ScaryEvents.isAchievementSilhouetteActive();
+            if (scaryEyesBg) {
+                com.itlesports.nightmaremode.client.ScaryRenderer.renderAchievementEyesBackground(
+                        this.mc, this.jmMapLeft, this.jmMapTop, this.jmMapW, this.jmMapH);
+            } else {
+                this.jmDrawTiledBackground(tab);
 
-            int centerX = this.jmMapLeft + this.jmMapW / 2;
-            int centerY = this.jmMapTop + this.jmMapH / 2;
-            int camXi = MathHelper.floor_double(this.jmCamX);
-            int camYi = MathHelper.floor_double(this.jmCamY);
+                int centerX = this.jmMapLeft + this.jmMapW / 2;
+                int centerY = this.jmMapTop + this.jmMapH / 2;
+                int camXi = MathHelper.floor_double(this.jmCamX);
+                int camYi = MathHelper.floor_double(this.jmCamY);
 
-            GL11.glPushMatrix();
-            GL11.glTranslatef((float) (centerX - camXi), (float) (centerY - camYi), 0.0F);
+                GL11.glPushMatrix();
+                GL11.glTranslatef((float) (centerX - camXi), (float) (centerY - camYi), 0.0F);
 
-            this.jmDrawConnections(tab);
-            this.jmHoveredAch = this.jmDrawNodes(tab, mx, my, centerX - camXi, centerY - camYi);
+                this.jmDrawConnections(tab);
+                this.jmHoveredAch = this.jmDrawNodes(tab, mx, my, centerX - camXi, centerY - camYi);
 
-            GL11.glPopMatrix();
+                GL11.glPopMatrix();
+            }
 
             // Classic subtle inner viewport shadow
             this.drawGradientRect(this.jmMapLeft, this.jmMapTop, this.jmMapLeft + this.jmMapW, this.jmMapTop + 8, 0x55000000, 0x00000000);
@@ -343,8 +353,7 @@ public abstract class GuiAchievementsMixin extends GuiScreen {
             GL11.glDisable(GL11.GL_SCISSOR_TEST);
         }
 
-        // Minimal classic title — ONLY the tab title in 0x404040
-        String title = tab == null ? "Achievements" : StatCollector.translateToLocal(tab.getName());
+        String title = tab == null ? "Achievements" : JourneyAchievementGuiHelper.tabTitle(this.mc.thePlayer, tab);
         this.fontRenderer.drawString(title, this.jmGuiLeft + JM_BORDER, this.jmGuiTop + 6, 0x404040);
 
         // Tooltips (unclipped & screen-clamped)
@@ -462,6 +471,8 @@ public abstract class GuiAchievementsMixin extends GuiScreen {
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         int camXi = MathHelper.floor_double(this.jmCamX);
         int camYi = MathHelper.floor_double(this.jmCamY);
+        // The Nether roof and floor follow the same map origin as the nodes.
+        if (tab == JourneyAchievementTabs.TAB_NETHER) camYi -= this.jmMapH / 2;
         int offX = camXi & 15;
         int offY = camYi & 15;
         int gxBase = camXi >> 4;
@@ -604,7 +615,7 @@ public abstract class GuiAchievementsMixin extends GuiScreen {
 
     @Unique
     private void jmDrawTabTooltip(AchievementTab tab, int mx, int my) {
-        String name = StatCollector.translateToLocal(tab.getName());
+        String name = JourneyAchievementGuiHelper.tabTitle(this.mc.thePlayer, tab);
         int w = this.fontRenderer.getStringWidth(name) + 10;
         int h = 15;
         int tx = mx + 10;

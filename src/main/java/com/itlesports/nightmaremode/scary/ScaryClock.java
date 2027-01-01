@@ -14,7 +14,7 @@ public final class ScaryClock {
     }
 
     public void afterEvent() {
-        remaining = (120L + random.nextInt(181)) * 60_000L;
+        remaining = Math.round((120L + random.nextInt(181)) * 60_000L / 1.15D);
     }
 
     public void disturb() { quietRemaining = 120_000L; }

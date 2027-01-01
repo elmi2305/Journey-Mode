@@ -27,6 +27,7 @@ public class NightmareModeAddon extends BTWAddon implements ModInitializer {
     public static final AddonSoundRegistryEntry IFHY_BREAKING = new AddonSoundRegistryEntry("nightmare:ifhyBreaking");
     public static final AddonSoundRegistryEntry NM_DISCORD_NOTIFICATION = new AddonSoundRegistryEntry("nightmare:nmDiscordNotification");
     public static final AddonSoundRegistryEntry NM_STEAM_NOTIFICATION = new AddonSoundRegistryEntry("nightmare:nmSteamNotification");
+    public static final AddonSoundRegistryEntry NM_HORROR_AMBIANCE = new AddonSoundRegistryEntry("nightmare:nmHorrorAmbiance");
 
     public NightmareModeAddon() {
         super();

@@ -27,6 +27,7 @@ public abstract class RenderGlobalMixin {
     @Inject(method = "renderEntities", at = @At("TAIL"))
     private void renderScaryFigure(Vec3 cameraPosition, ICamera camera, float partialTicks, CallbackInfo ci) {
         ScaryRenderer.figure(partialTicks);
+        ScaryRenderer.horizonWaver(partialTicks);
     }
 
     @Inject(method = {"renderClouds", "renderCloudsFancy"}, at = @At("HEAD"), cancellable = true)

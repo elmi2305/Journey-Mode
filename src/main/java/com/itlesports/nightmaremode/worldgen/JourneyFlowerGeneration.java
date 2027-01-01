@@ -100,8 +100,7 @@ public final class JourneyFlowerGeneration {
         int x = baseX + 3 + random.nextInt(10);
         int z = baseZ + 3 + random.nextInt(10);
         int tier = NetherTierHelper.getTier(world, x, z);
-        JourneyFlower flower = tier >= 3 ? JourneyFlower.ASH_FERN
-                : tier == 2 ? JourneyFlower.EMBER_FLOWER : JourneyFlower.ASHROOT;
+        JourneyFlower flower = tier >= 2 ? JourneyFlower.EMBER_FLOWER : JourneyFlower.ASHROOT;
         if (tier >= 2 && random.nextInt(3) != 0) return;
         for (int i = 0; i < 8; i++) {
             int flowerX = x + random.nextInt(7) - 3;

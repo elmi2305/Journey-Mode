@@ -171,6 +171,8 @@
     "blocks.EnderChestBlockMixin",
     "blocks.FarmlandBlockBaseMixin",
     "blocks.FarmlandBlockMixin",
+    "blocks.PlanterBlockBaseMixin",
+    "blocks.PlanterBlockFertilizerMixin",
     "blocks.FenceBlockWoodMixin",
     "blocks.GearBoxBlockStressMixin",
     "blocks.HamperBlockMixin",

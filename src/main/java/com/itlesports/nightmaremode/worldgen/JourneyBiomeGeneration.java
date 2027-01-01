@@ -1,5 +1,6 @@
 package com.itlesports.nightmaremode.worldgen;
 
+import com.itlesports.nightmaremode.agriculture.FlowerCross;
 import com.itlesports.nightmaremode.block.NMBlocks;
 import com.itlesports.nightmaremode.block.blocks.BlockJourneyFlower;
 import net.minecraft.src.BiomeGenBase;
@@ -133,7 +134,7 @@ public final class JourneyBiomeGeneration {
             int x = baseX + 3 + random.nextInt(10);
             int z = baseZ + 3 + random.nextInt(10);
             JourneyBiome biome = JourneyBiome.at(world.getBiomeGenForCoords(x, z));
-            if (biome == null) continue;
+            if (biome == null || FlowerCross.isHybrid(biome.wildFlower)) continue;
             for (int attempt = 0; attempt < 5; ++attempt) {
                 int flowerX = x + random.nextInt(7) - 3;
                 int flowerZ = z + random.nextInt(7) - 3;

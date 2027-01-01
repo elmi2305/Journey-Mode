@@ -5,7 +5,9 @@ import com.itlesports.nightmaremode.mixin.interfaces.SoundManagerAccess;
 import com.itlesports.nightmaremode.scary.ScaryEvent;
 import com.itlesports.nightmaremode.scary.ScaryAchievements;
 import com.itlesports.nightmaremode.scary.ScaryRoster;
+import com.itlesports.nightmaremode.util.NightmareKeyBindings;
 import com.itlesports.nightmaremode.util.interfaces.EntityPlayerExt;
+import com.itlesports.nightmaremode.util.interfaces.ZoomStateAccessor;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.src.*;
@@ -29,7 +31,13 @@ public final class ScaryEvents {
     private static NetClientHandler rosterConnection;
     private static EntityPlayerExt blinkOwner;
     private static final int SCARY_BLINK_LENGTH = 55;
+    private static final int HORIZON_BLINK_LENGTH = 25;
     private static final String SOUND_SOURCE = "nm_scary_event";
+    private static final String AMBIANCE_SOURCE = "nm_scary_ambiance";
+    public static final long ACHIEVEMENT_REMOVED_TOAST_MS = 10_000L;
+    private static final int WAVER_PHASE_WAVING = 0;
+    private static final int WAVER_PHASE_STARE_LOCK = 1;
+    private static final int WAVER_PHASE_BLINK_VANISH = 2;
     private static final String[] TITLES = {"Memories", "Something's Watching", "Not Alone", "It Remembers", "You Looked Back"};
     private static final String[] NAMES = {"Player 2", "Alex_37", "stone981", "James_12", "Herobrine"};
     // add more message previews here.
@@ -80,6 +88,24 @@ public final class ScaryEvents {
     private static String steamMessage;
     private static int lastTitle = -1;
     private static ScaryMenu menu;
+    private static int waverPhase;
+    private static long waverPhaseStart;
+    private static Vec3 waverStartPos;
+    private static Vec3 waverPos;
+    private static float waverYaw;
+    private static ResourceLocation waverSkin;
+    private static boolean waverEyesSkin;
+    private static boolean waverHidden;
+    private static boolean zoomLocked;
+    private static boolean zoomReleasePending;
+    private static long waverNextJump;
+    private static long waverJumpStart;
+    private static Achievement<?> removedAchievement;
+    private static boolean achievementSilhouetteActive;
+    private static boolean nullTabWasDown;
+    private static long nullFlashUntil;
+    private static long nullCooldownUntil;
+    private static boolean nullFlashArmed;
 
     private ScaryEvents() {}
     public static long now() { return System.nanoTime() / 1_000_000L; }
@@ -100,6 +126,10 @@ public final class ScaryEvents {
             else if (event == ScaryEvent.TAB_EYE) chat("Join flood started. The Tab panel keeps the eye until the players leave in about 15 minutes.");
             else if (event == ScaryEvent.FIGURE) chat("Figure placed about " + Math.round(Math.sqrt(player.getDistanceSq(figure.xCoord, figure.yCoord, figure.zCoord)))
                     + " blocks ahead. Look at it to trigger the blink.");
+            else if (event == ScaryEvent.HORIZON_WAVER || event == ScaryEvent.HORIZON_WAVER_EYES) chat("Horizon figure spawned about " + Math.round(Math.sqrt(player.getDistanceSq(waverPos.xCoord, waverPos.yCoord, waverPos.zCoord)))
+                    + " blocks away. Zoom in on it (C or V) to trigger, or walk close to make it vanish.");
+            else if (event == ScaryEvent.ACHIEVEMENT_REMOVED) chat("Fake achievement removed toast active. Press L or open Achievements from the pause menu.");
+            else if (event == ScaryEvent.TAB_NULL && nullFlashArmed) chat("Press and hold Tab to see the Null player list flash.");
         }
     }
 
@@ -147,7 +177,10 @@ public final class ScaryEvents {
     }
 
     public static void clear() {
-        if (blinkOwner != null && blinkOwner.nightmareMode$getBlinkLength() == SCARY_BLINK_LENGTH) blinkOwner.nightmareMode$setBlinkLength(0);
+        if (blinkOwner != null && (blinkOwner.nightmareMode$getBlinkLength() == SCARY_BLINK_LENGTH
+                || blinkOwner.nightmareMode$getBlinkLength() == HORIZON_BLINK_LENGTH)) {
+            blinkOwner.nightmareMode$setBlinkLength(0);
+        }
         blinkOwner = null;
         active = null;
         forced = false;
@@ -158,6 +191,18 @@ public final class ScaryEvents {
         tabSoundPlaying = false;
         stepsLeft = 0;
         joinsRemaining = 0;
+        waverPhase = WAVER_PHASE_WAVING;
+        waverPhaseStart = 0;
+        waverStartPos = waverPos = null;
+        waverSkin = null;
+        waverEyesSkin = false;
+        waverHidden = false;
+        if (zoomLocked) zoomReleasePending = true;
+        zoomLocked = false;
+        waverNextJump = waverJumpStart = 0;
+        removedAchievement = null;
+        achievementSilhouetteActive = false;
+        nullFlashArmed = false;
         if (menu != null) {
             menu.restore();
             menu = null;
@@ -166,6 +211,8 @@ public final class ScaryEvents {
         if (sound != null) {
             sound.stop(SOUND_SOURCE);
             sound.removeSource(SOUND_SOURCE);
+            sound.stop(AMBIANCE_SOURCE);
+            sound.removeSource(AMBIANCE_SOURCE);
         }
     }
 
@@ -181,6 +228,44 @@ public final class ScaryEvents {
     public static String steamMessage() { return steamMessage; }
     public static Vec3 figure() { return figure; }
     public static float figureYaw() { return figureYaw; }
+    public static Vec3 waverPos() { return waverPos; }
+    public static float waverYaw() { return waverYaw; }
+    public static ResourceLocation waverSkin() { return waverSkin; }
+    public static boolean waverUsesEyesSkin() { return waverEyesSkin; }
+    public static boolean waverVisible() { return isHorizonWaver(active) && waverPos != null && !waverHidden; }
+    public static boolean waverCrouching() { return isHorizonWaver(active) && waverPhase == WAVER_PHASE_WAVING && ((now() / 240L) & 1L) == 0L; }
+    public static float waverSwingProgress() {
+        if (!isHorizonWaver(active) || waverPhase != WAVER_PHASE_WAVING) return 0f;
+        return (now() % 280L) / 280.0f;
+    }
+    public static double waverJumpOffset() {
+        if (!isHorizonWaver(active) || waverPhase != WAVER_PHASE_WAVING || waverJumpStart == 0) return 0.0;
+        long dt = now() - waverJumpStart;
+        if (dt < 0 || dt > 480L) return 0.0;
+        double u = dt / 480.0;
+        return 4.0 * u * (1.0 - u) * 1.15;
+    }
+    public static boolean isZoomLocked() { return isHorizonWaver(active) && zoomLocked; }
+    public static boolean consumeZoomRelease() {
+        if (!zoomReleasePending) return false;
+        zoomReleasePending = false;
+        return true;
+    }
+    public static float sensitivityMultiplier() {
+        return isHorizonWaver(active) && zoomLocked ? 0.0f : 1.0f;
+    }
+    private static boolean isHorizonWaver(ScaryEvent event) {
+        return event == ScaryEvent.HORIZON_WAVER || event == ScaryEvent.HORIZON_WAVER_EYES;
+    }
+    public static Achievement<?> removedAchievement() { return removedAchievement; }
+    public static boolean isAchievementTrapActive() { return active == ScaryEvent.ACHIEVEMENT_REMOVED; }
+    public static boolean isAchievementSilhouetteActive() { return active == ScaryEvent.ACHIEVEMENT_REMOVED && achievementSilhouetteActive; }
+    public static void enterAchievementSilhouette() {
+        if (active != ScaryEvent.ACHIEVEMENT_REMOVED || achievementSilhouetteActive) return;
+        achievementSilhouetteActive = true;
+        deadline = Math.max(deadline, now() + 120_000L);
+        startHorrorAmbiance();
+    }
 
     private static boolean blocked() {
         return player == null || player.isDead || player.getHealth() <= 0 || player.isPlayerSleeping()
@@ -204,7 +289,7 @@ public final class ScaryEvents {
         health = player.getHealth();
         progress = NightmareMode.worldState;
         if ((active == null || !active.isSky()) && (blocked() || player.hurtTime > 0 || player.isBurning())) clear();
-        if (active != null && !active.isMenu() && !active.isSky() && Keyboard.isKeyDown(Keyboard.KEY_ESCAPE)) clear();
+        if (active != null && !active.isMenu() && !active.isSky() && active != ScaryEvent.ACHIEVEMENT_REMOVED && Keyboard.isKeyDown(Keyboard.KEY_ESCAPE)) clear();
         boolean playing = mc.currentScreen == null && mc.inGameHasFocus && !mc.getIsGamePaused();
         boolean due = CLOCK.advance(delta, playing && NightmareMode.scaryEvents && synchronizedState, quiet,
                 active != null || ROSTER.eyeActive(time));
@@ -214,10 +299,15 @@ public final class ScaryEvents {
         }
 
         if (active != null) {
-            if (mc.currentScreen != null && !active.isSky() && !(active.isMenu() && (menu == null || mc.currentScreen == menu.screen()))) clear();
+            boolean allowedScreen = active.isSky()
+                    || (active.isMenu() && (menu == null || mc.currentScreen == menu.screen()))
+                    || (active == ScaryEvent.ACHIEVEMENT_REMOVED && (mc.currentScreen instanceof GuiIngameMenu || mc.currentScreen instanceof GuiAchievements));
+            if (mc.currentScreen != null && !allowedScreen) clear();
             if (active == ScaryEvent.FOOTSTEPS) tickFootsteps(time);
             if (active == ScaryEvent.FIGURE && elapsed() > 1000 && figure != null && gaze(figure.xCoord, figure.yCoord + 1.8, figure.zCoord) > .997
                     && visible(figure.xCoord, figure.yCoord + 1.8, figure.zCoord)) blink();
+            if (isHorizonWaver(active)) tickHorizonWaver(time);
+            if (active == ScaryEvent.ACHIEVEMENT_REMOVED && achievementSilhouetteActive) deadline = Math.max(deadline, time + 5000L);
         }
         tickTab(time);
 
@@ -225,10 +315,11 @@ public final class ScaryEvents {
             // one weighted choice per opportunity; contextual events never get a separate frequency budget.
             int roll = RANDOM.nextInt(1000);
             ScaryEvent event = roll < 30 ? ScaryEvent.DISCORD_NOTIFICATION : roll < 60 ? ScaryEvent.STEAM_NOTIFICATION
-                    : roll < 160 ? ScaryEvent.FOOTSTEPS : roll < 350 ? ScaryEvent.SOUND
-                    : roll < 465 ? ScaryEvent.CHAT_LAN : roll < 540 ? ScaryEvent.CHAT_CRASH
-                    : roll < 650 ? ScaryEvent.CHAT_WHEEL : roll < 770 ? ScaryEvent.CHAT_JOIN
-                    : roll < 905 ? ScaryEvent.ACHIEVEMENT : roll < 960 ? ScaryEvent.FIGURE
+                    : roll < 150 ? ScaryEvent.FOOTSTEPS : roll < 330 ? ScaryEvent.SOUND
+                    : roll < 440 ? ScaryEvent.CHAT_LAN : roll < 510 ? ScaryEvent.CHAT_CRASH
+                    : roll < 610 ? ScaryEvent.CHAT_WHEEL : roll < 720 ? ScaryEvent.CHAT_JOIN
+                    : roll < 820 ? ScaryEvent.ACHIEVEMENT : roll < 875 ? ScaryEvent.ACHIEVEMENT_REMOVED
+                    : roll < 925 ? ScaryEvent.HORIZON_WAVER : roll < 965 ? ScaryEvent.FIGURE
                     : roll < 983 ? ScaryEvent.MENU_LABELS : roll < 994 ? ScaryEvent.MENU_BLACKOUT
                     : roll < 996 ? ScaryEvent.MENU_EXIT_SPAM
                     : roll < 998 ? ScaryEvent.SKY_EYES : ScaryEvent.SKY_NIGHT;
@@ -252,12 +343,20 @@ public final class ScaryEvents {
         if (event.isSky() && !cave()) return "start underground in the overworld, below sea level with a ceiling overhead.";
         if (event.isSky() && !night()) return "requires night (world time 13000–22999); it then stays until morning.";
         if (event == ScaryEvent.CHAT_TIME && (!cave() || player.posY >= 40)) return "requires a deep cave.";
+        if (isHorizonWaver(event) && !openSky()) return "requires the player to be on the overworld surface.";
         Achievement chatAchievement = event == ScaryEvent.CHAT_ACHIEVEMENT ? ScaryAchievements.pick(RANDOM) : null;
         if (event == ScaryEvent.CHAT_ACHIEVEMENT && chatAchievement == null) return "no achievements in BTW's registered tabs.";
-        if ((event == ScaryEvent.BLINK || event == ScaryEvent.FIGURE)
+        Achievement<?> unlockedAchievement = event == ScaryEvent.ACHIEVEMENT_REMOVED ? ScaryAchievements.pickUnlocked(player, RANDOM) : null;
+        if (event == ScaryEvent.ACHIEVEMENT_REMOVED && unlockedAchievement == null && force) {
+            unlockedAchievement = ScaryAchievements.pick(RANDOM);
+        }
+        if (event == ScaryEvent.ACHIEVEMENT_REMOVED && unlockedAchievement == null) return "player has no unlocked achievements.";
+        if ((event == ScaryEvent.BLINK || event == ScaryEvent.FIGURE || isHorizonWaver(event))
                 && ((EntityPlayerExt)player).nightmareMode$getBlinkLength() > 0) return "another blink is already active.";
-        Vec3 position = event == ScaryEvent.FIGURE ? findFigure() : null;
+        Vec3 position = event == ScaryEvent.FIGURE ? findFigure()
+                : isHorizonWaver(event) ? findHorizonWaver(force) : null;
         if (event == ScaryEvent.FIGURE && position == null) return "needs a visible dry floor 4–6 blocks ahead, with 3 blocks of height and 3 blocks of width for its arms. Stand below Y 60 under a ceiling and face the open space.";
+        if (isHorizonWaver(event) && position == null) return "could not find a visible surface spot 40–50 blocks away.";
         clear();
         active = event;
         forced = force;
@@ -330,6 +429,33 @@ public final class ScaryEvents {
             case CHAT_SCREENSHOT -> { chat("Saved screenshot as " + EnumChatFormatting.UNDERLINE + screenshotName() + EnumChatFormatting.RESET); deadline = started + 1000; }
             case CHAT_GAMEMODE -> { chat("Your gamemode has been updated"); deadline = started + 1000; }
             case MENU_LABELS, MENU_BLACKOUT, MENU_EXIT_SPAM -> deadline = started + 60_000;
+            case HORIZON_WAVER, HORIZON_WAVER_EYES -> {
+                waverPos = position;
+                waverStartPos = Vec3.createVectorHelper(position.xCoord, position.yCoord, position.zCoord);
+                waverYaw = facePlayerYaw(position.xCoord, position.zCoord);
+                waverEyesSkin = (event == ScaryEvent.HORIZON_WAVER_EYES) || (!force && RANDOM.nextInt(8) == 0);
+                waverSkin = waverEyesSkin ? null : pickWaverSkin();
+                waverHidden = false;
+                waverPhase = WAVER_PHASE_WAVING;
+                waverPhaseStart = started;
+                waverNextJump = started + 800 + RANDOM.nextInt(1200);
+                waverJumpStart = 0;
+                deadline = started + 45_000;
+            }
+            case ACHIEVEMENT_REMOVED -> {
+                removedAchievement = unlockedAchievement;
+                achievementSilhouetteActive = false;
+                deadline = started + 15_000;
+            }
+            case TAB_NULL -> {
+                if (tabDown()) {
+                    nullFlashUntil = started + 100L;
+                    deadline = started + 500L;
+                } else {
+                    nullFlashArmed = true;
+                    deadline = started + 20_000L;
+                }
+            }
         }
         return null;
     }
@@ -376,6 +502,19 @@ public final class ScaryEvents {
             tabSoundPlaying = true;
         }
         tabWasDown = down;
+
+        boolean tabNow = tabDown();
+        if (tabNow && !nullTabWasDown && !eyePanelActive()) {
+            if (nullFlashArmed) {
+                nullFlashArmed = false;
+                nullFlashUntil = time + 100L;
+                if (active == ScaryEvent.TAB_NULL) deadline = Math.min(deadline, time + 500L);
+            } else if (NightmareMode.scaryEvents && synchronizedState && time >= nullCooldownUntil && RANDOM.nextInt(1800) < 115) {
+                nullFlashUntil = time + 100L;
+                nullCooldownUntil = time + 30_000L;
+            }
+        }
+        nullTabWasDown = tabNow;
     }
 
     public static boolean tabDown() {
@@ -510,6 +649,11 @@ public final class ScaryEvents {
             entry.responseTime = 45;
             list.add(entry);
         }
+        if (now() < nullFlashUntil && !realPlayerName("Null")) {
+            GuiPlayerInfo nullEntry = new GuiPlayerInfo("Null");
+            nullEntry.responseTime = 45;
+            list.add(nullEntry);
+        }
         return list;
     }
 
@@ -583,7 +727,185 @@ public final class ScaryEvents {
     public static void screenChanging(GuiScreen next) {
         if (active == null) return;
         if (active.isSky()) return;
+        if (active == ScaryEvent.ACHIEVEMENT_REMOVED) {
+            if (achievementSilhouetteActive) {
+                if (!(next instanceof GuiAchievements)) clear();
+                return;
+            }
+            if (next == null || next instanceof GuiIngameMenu || next instanceof GuiAchievements) return;
+            clear();
+            return;
+        }
         if (next instanceof GuiIngameMenu && active.isMenu() && menu == null) return;
         if (next != null || menu != null) clear();
+    }
+
+    private static void triggerHorizonBlink() {
+        blinkOwner = (EntityPlayerExt) player;
+        blinkOwner.nightmareMode$setBlinkLength(0);
+        blinkOwner.nightmareMode$setBlinkLength(HORIZON_BLINK_LENGTH);
+    }
+
+    private static boolean isPlayerZooming() {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.currentScreen != null) return false;
+        if (NightmareKeyBindings.nmZoomHold != null && Keyboard.isKeyDown(NightmareKeyBindings.nmZoomHold.keyCode)) return true;
+        if (mc.gameSettings.fovSetting < -0.5f) return true;
+        return mc.entityRenderer instanceof ZoomStateAccessor zoom && zoom.nightmareMode$isToggleZoomActive();
+    }
+
+    private static float facePlayerYaw(double x, double z) {
+        return (float) (Math.atan2(player.posZ - z, player.posX - x) * 180.0 / Math.PI) - 90.0F;
+    }
+
+    private static ResourceLocation pickWaverSkin() {
+        List<String> others = new ArrayList<>();
+        if (player.sendQueue != null && player.sendQueue.playerInfoList != null) {
+            for (Object entry : player.sendQueue.playerInfoList) {
+                String name = ((GuiPlayerInfo) entry).name;
+                if (name != null && !name.isEmpty()) others.add(name);
+            }
+        }
+        if (others.size() > 1) {
+            String chosen = others.get(RANDOM.nextInt(others.size()));
+            if (!chosen.equalsIgnoreCase(player.username)) {
+                ResourceLocation loc = AbstractClientPlayer.getLocationSkin(chosen);
+                AbstractClientPlayer.getDownloadImageSkin(loc, chosen);
+                return loc;
+            }
+        }
+        ResourceLocation own = player.getLocationSkin();
+        return own != null ? own : AbstractClientPlayer.locationStevePng;
+    }
+
+    private static Vec3 findHorizonWaver(boolean force) {
+        int[] angles = force
+                ? new int[]{0, 10, -10, 22, -22, 35, -35, 55, -55, 85, -85, 130, -130, 180}
+                : new int[]{0, 10, -10, 22, -22, 35, -35};
+        double[] distances = new double[]{45, 42, 48, 40, 50};
+        for (double dist : distances) {
+            for (int angle : angles) {
+                double yaw = Math.toRadians(player.rotationYaw + angle);
+                double cx = player.posX - Math.sin(yaw) * dist;
+                double cz = player.posZ + Math.cos(yaw) * dist;
+                int x = MathHelper.floor_double(cx);
+                int z = MathHelper.floor_double(cz);
+                if (!world.getChunkProvider().chunkExists(x >> 4, z >> 4)) continue;
+                int y = world.getTopSolidOrLiquidBlock(x, z);
+                if (y < 4 || y > 245) continue;
+                if (!world.doesBlockHaveSolidTopSurface(x, y - 1, z)) continue;
+                if (world.getBlockMaterial(x, y - 1, z).isLiquid() || world.getBlockMaterial(x, y, z).isLiquid()) continue;
+                if (world.isBlockOpaqueCube(x, y, z) || world.isBlockOpaqueCube(x, y + 1, z)) continue;
+                if (!world.canBlockSeeTheSky(x, y, z)) continue;
+                if (visible(x + 0.5, y + 1.5, z + 0.5)) {
+                    return Vec3.createVectorHelper(x + 0.5, y, z + 0.5);
+                }
+            }
+        }
+        return null;
+    }
+
+    public static void applyForcedLook() {
+        if (!isHorizonWaver(active) || !zoomLocked || waverHidden) return;
+        forceLookAtWaver();
+    }
+
+    private static void forceLookAtWaver() {
+        if (player == null || waverPos == null) return;
+        Vec3 eye = player.getPosition(1.0F);
+        double dx = waverPos.xCoord - eye.xCoord;
+        double dy = (waverPos.yCoord + 1.55) - eye.yCoord;
+        double dz = waverPos.zCoord - eye.zCoord;
+        double horiz = Math.sqrt(dx * dx + dz * dz);
+        float targetYaw = (float) (Math.atan2(dz, dx) * 180.0 / Math.PI) - 90.0F;
+        float targetPitch = (float) -(Math.atan2(dy, horiz) * 180.0 / Math.PI);
+        float yawDelta = MathHelper.wrapAngleTo180_float(targetYaw - player.rotationYaw);
+        float pitchDelta = targetPitch - player.rotationPitch;
+        player.rotationYaw += yawDelta * 0.25F;
+        player.prevRotationYaw = player.rotationYaw;
+        player.rotationPitch = MathHelper.clamp_float(player.rotationPitch + pitchDelta * 0.25F, -90.0F, 90.0F);
+        player.prevRotationPitch = player.rotationPitch;
+    }
+
+    private static void tickHorizonWaver(long time) {
+        if (waverPos == null) { clear(); return; }
+        switch (waverPhase) {
+            case WAVER_PHASE_WAVING -> {
+                double distSq = player.getDistanceSq(waverPos.xCoord, waverPos.yCoord, waverPos.zCoord);
+                if (distSq < 20.0 * 20.0) {
+                    clear();
+                    return;
+                }
+                waverYaw = facePlayerYaw(waverPos.xCoord, waverPos.zCoord);
+                if (time >= waverNextJump) {
+                    waverJumpStart = time;
+                    waverNextJump = time + 1200 + RANDOM.nextInt(1400);
+                }
+                if (isPlayerZooming()
+                        && gaze(waverPos.xCoord, waverPos.yCoord + 1.35, waverPos.zCoord) > 0.992
+                        && visible(waverPos.xCoord, waverPos.yCoord + 1.35, waverPos.zCoord)) {
+                    waverPhase = WAVER_PHASE_STARE_LOCK;
+                    waverPhaseStart = time;
+                    zoomLocked = true;
+                    waverJumpStart = 0;
+                    deadline = time + 6000L;
+                }
+            }
+            case WAVER_PHASE_STARE_LOCK -> {
+                waverYaw = facePlayerYaw(waverPos.xCoord, waverPos.zCoord);
+                if (time - waverPhaseStart >= 900L) {
+                    waverPhase = WAVER_PHASE_BLINK_VANISH;
+                    waverPhaseStart = time;
+                    triggerHorizonBlink();
+                    deadline = time + 1500L;
+                }
+            }
+            case WAVER_PHASE_BLINK_VANISH -> {
+                long dt = time - waverPhaseStart;
+                if (!waverHidden) {
+                    waverYaw = facePlayerYaw(waverPos.xCoord, waverPos.zCoord);
+                }
+                if (dt >= 200L && !waverHidden) {
+                    waverHidden = true;
+                    if (zoomLocked) {
+                        zoomLocked = false;
+                        zoomReleasePending = true;
+                    }
+                }
+                if (dt >= 650L) {
+                    clear();
+                }
+            }
+        }
+    }
+
+    private static void startHorrorAmbiance() {
+        Minecraft mc = Minecraft.getMinecraft();
+        SoundSystem sound = soundSystem();
+        if (sound == null || mc.gameSettings.soundVolume == 0) return;
+        SoundPoolEntry entry = ((SoundManagerAccess) mc.sndManager).getSoundPoolSounds()
+                .getRandomSoundFromSoundPool("nightmare:nmHorrorAmbiance");
+        if (entry == null) return;
+        sound.stop(AMBIANCE_SOURCE);
+        sound.removeSource(AMBIANCE_SOURCE);
+        sound.newSource(false, AMBIANCE_SOURCE, entry.getSoundUrl(), entry.getSoundName(), true,
+                0.0f, 0.0f, 0.0f, 0, 0.0f);
+        sound.setVolume(AMBIANCE_SOURCE, 0.9f * mc.gameSettings.soundVolume);
+        sound.setPitch(AMBIANCE_SOURCE, 1.0f);
+        sound.play(AMBIANCE_SOURCE);
+    }
+
+    private static void setHorrorAmbianceVolume(float factor) {
+        Minecraft mc = Minecraft.getMinecraft();
+        SoundSystem sound = soundSystem();
+        if (sound == null) return;
+        sound.setVolume(AMBIANCE_SOURCE, Math.max(0.0f, Math.min(1.0f, factor)) * 0.9f * mc.gameSettings.soundVolume);
+    }
+
+    private static void stopHorrorAmbiance() {
+        SoundSystem sound = soundSystem();
+        if (sound == null) return;
+        sound.stop(AMBIANCE_SOURCE);
+        sound.removeSource(AMBIANCE_SOURCE);
     }
 }

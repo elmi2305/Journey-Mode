@@ -120,9 +120,15 @@ public abstract class EntityRendererMixin implements ZoomStateAccessor {
     private void nightmaremode$injectZoomCamera(float partialTicks, CallbackInfo ci) {
         if (mc == null || mc.thePlayer == null) return;
 
+        boolean scaryZoomLocked = com.itlesports.nightmaremode.client.ScaryEvents.isZoomLocked();
+        com.itlesports.nightmaremode.client.ScaryEvents.applyForcedLook();
+        if (com.itlesports.nightmaremode.client.ScaryEvents.consumeZoomRelease() && nmToggleZoomActive) {
+            nmToggleZoomActive = false;
+            targetZoom = 1.0D;
+        }
         boolean zoomKeyDown = Keyboard.isKeyDown(NightmareKeyBindings.nmZoomToggle.keyCode);
         // toggle
-        if (zoomKeyDown && !nmToggleToggleZoomKeyWasDown && mc.currentScreen == null) {
+        if (zoomKeyDown && !nmToggleToggleZoomKeyWasDown && mc.currentScreen == null && !scaryZoomLocked) {
             nmToggleZoomActive = !nmToggleZoomActive;
             targetZoom = nmToggleZoomActive ? 4.0D : 1.0D;
         }
@@ -271,13 +277,14 @@ public abstract class EntityRendererMixin implements ZoomStateAccessor {
                 // Ignore, don't crash if field missing
             }
         }
-        if (inWeb) {
+        float scale = (inWeb ? 0.25F : 1.0F) * com.itlesports.nightmaremode.client.ScaryEvents.sensitivityMultiplier();
+        if (scale < 0.999F) {
             for (int i = 0; i < args.size(); i++) {
                 Object arg = args.get(i);
                 if (arg instanceof Float) {
-                    args.set(i, (Float) arg * 0.25F);
+                    args.set(i, (Float) arg * scale);
                 } else if (arg instanceof Number) {
-                    args.set(i, ((Number) arg).floatValue() * 0.25F);
+                    args.set(i, ((Number) arg).floatValue() * scale);
                 }
             }
         }
@@ -299,13 +306,14 @@ public abstract class EntityRendererMixin implements ZoomStateAccessor {
                 // Ignore, don't crash if field missing
             }
         }
-        if (inWeb) {
+        float scale = (inWeb ? 0.25F : 1.0F) * com.itlesports.nightmaremode.client.ScaryEvents.sensitivityMultiplier();
+        if (scale < 0.999F) {
             for (int i = 0; i < args.size(); i++) {
                 Object arg = args.get(i);
                 if (arg instanceof Float) {
-                    args.set(i, (Float) arg * 0.25F);
+                    args.set(i, (Float) arg * scale);
                 } else if (arg instanceof Number) {
-                    args.set(i, ((Number) arg).floatValue() * 0.25F);
+                    args.set(i, ((Number) arg).floatValue() * scale);
                 }
             }
         }

@@ -62,7 +62,7 @@ public class NightmareMode extends BTWAddon {
     public static boolean showBetaOverlay = true;
     public static boolean enableDevTools = net.fabricmc.loader.api.FabricLoader.getInstance().isDevelopmentEnvironment();
     public static String betaEnvironmentLine = "Open Beta";
-    public static String betaBuildLine = "Build v1.000";
+    public static String betaBuildLine = "Build beta 1.001";
     public static String betaBuildLineDifficulty = BalanceProfile.journeyName(BalanceProfile.active());
     public static String betaDateLine = LocalDate.now().format(DateTimeFormatter.ofPattern("MMMM d, uuuu"));
     public static boolean allSkillsUnlocked = false;

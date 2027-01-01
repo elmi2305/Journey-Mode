@@ -63,6 +63,8 @@ public final class JourneyRecipes {
         }
 
         // salvaged & refined journey stations
+        RecipeManager.addShapelessRecipe(new ItemStack(NMBlocks.netherPlanter),
+                new Object[]{new ItemStack(BTWBlocks.planter, 1, 0), new ItemStack(NMBlocks.fertileNetherrack)});
         RecipeManager.addRecipe(new ItemStack(NMItems.armorStand), new Object[]{
                 " S ", "SCS", "LLL",
                 'S', Item.stick, 'C', BTWBlocks.chest, 'L', BTWTags.looseCobblestones});
@@ -121,7 +123,8 @@ public final class JourneyRecipes {
 
     private static void registerChemistry() {
         CisternRecipeManager cistern = CisternRecipeManager.instance;
-        cistern.addRecipe(new ItemStack[]{new ItemStack(NMItems.quartzDust, 2), new ItemStack(Item.dyePowder, 1, 15)},
+        cistern.addRecipe(new ItemStack[]{new ItemStack(NMItems.quartzDust, 2),
+                        new ItemStack(Item.dyePowder, 1, 15), new ItemStack(JourneyFlower.PINKBELL.flower)},
                 FLUID_WATER, 1, 4, 400, new ItemStack[]{new ItemStack(NMItems.brewPowder, 4)});
 
         // keep dilution at the acid crystal thresholds so a complete crystal batch takes priority.
@@ -178,11 +181,13 @@ public final class JourneyRecipes {
     // focused rare-fish chemistry: three prized catches (pufferfish, anglerfish, oarfish) yield generous brew powder or direct bases.
     private static void registerCatchChemistry() {
         CisternRecipeManager cistern = CisternRecipeManager.instance;
-        cistern.addRecipe(new ItemStack[]{new ItemStack(NMItems.pufferfish), new ItemStack(JourneyFlower.WHITEBELL.flower, 2)},
+        cistern.addRecipe(new ItemStack[]{new ItemStack(NMItems.pufferfish),
+                        new ItemStack(JourneyFlower.WHITEBELL.flower, 2), new ItemStack(JourneyFlower.PINKBELL.flower)},
                 FLUID_BRINE, 2, 8, 700, new ItemStack[]{new ItemStack(NMItems.brewPowder, 12)});
         cistern.addRecipe(new ItemStack[]{new ItemStack(NMItems.anglerfish), new ItemStack(JourneyFlower.GLOW_FLOWER.flower, 2)},
                 FLUID_WATER, 1, 8, 700, new ItemStack[]{new ItemStack(NMItems.brewPowder, 12)});
-        cistern.addRecipe(new ItemStack[]{new ItemStack(NMItems.oarfish), new ItemStack(JourneyFlower.WATERLEAF.flower, 2)},
+        cistern.addRecipe(new ItemStack[]{new ItemStack(NMItems.oarfish),
+                        new ItemStack(JourneyFlower.WATERLEAF.flower, 2), new ItemStack(JourneyFlower.PINKBELL.flower)},
                 FLUID_WATER, 1, 10, 800, new ItemStack[]{new ItemStack(NMItems.brewPowder, 16)});
         catchBase("anglerfish", NIGHT_BASE, FLUID_WATER, 1, 6, 600, NMItems.anglerfish);
         catchBase("oarfish", NIGHT_BASE, FLUID_WATER, 1, 8, 800, NMItems.oarfish);
@@ -221,11 +226,11 @@ public final class JourneyRecipes {
         }
 
         alchemy("graphite", FLUID_SLURRY, 3, 36, 7200, new ItemStack[]{new ItemStack(NMItems.graphite, 4)},
-                new ItemStack(Block.coalBlock, 2), new ItemStack(NMItems.quartzDust, 4));
+                new ItemStack(Block.coalBlock, 2), new ItemStack(NMItems.quartzDust, 4), new ItemStack(JourneyFlower.DRY_LEAF.flower));
         alchemy("porous_ceramic", FLUID_WATER, 2, 20, 2400, new ItemStack[]{new ItemStack(NMItems.porousCeramic, 4)},
                 new ItemStack(Item.clay, 4), new ItemStack(BTWItems.sandPile, 8), new ItemStack(NMItems.ash, 4));
         alchemy("sealing_resin", FLUID_WATER, 1, 16, 1800, new ItemStack[]{new ItemStack(NMItems.sealingResin, 4)},
-                new ItemStack(Item.slimeBall, 2), new ItemStack(BTWItems.hemp, 4));
+                new ItemStack(Item.slimeBall, 2), new ItemStack(BTWItems.hemp, 4), new ItemStack(JourneyFlower.SNOW_FLOWER.flower));
         // six-biome sap tapping products (complement sealing resin rather than obsoleting it)
         alchemy("pale_sap_glue", FLUID_WATER, 1, 12, 1200, new ItemStack[]{new ItemStack(BTWItems.glue, 2)},
                 new ItemStack(NMItems.paleSap, 2), new ItemStack(NMItems.ash, 2));
@@ -246,7 +251,7 @@ public final class JourneyRecipes {
                 new Object[]{new ItemStack(Item.coal, 1, 1), NMItems.woodClump, NMItems.woodClump, NMItems.waterproofingWax}),
                 NMSkillNodes.BRING_BREW_POWDER_8);
         compound(ETCHING_BATH, FLUID_BRINE, 2, 20, 2400, new ItemStack(NMItems.hydrochloricAcid, 2),
-                new ItemStack(NMItems.quartzDust, 4));
+                new ItemStack(NMItems.quartzDust, 4), new ItemStack(JourneyFlower.GLOW_FLOWER.flower));
         compound(CARBON_SUSPENSION, FLUID_SLURRY, 2, 20, 2400, new ItemStack(NMItems.graphite, 2),
                 new ItemStack(NMItems.bottledAmmonia));
 
@@ -254,15 +259,15 @@ public final class JourneyRecipes {
                 NMItems.platinumIngot, NMItems.etchedPlatinum, 1, 6.0F);
         industrialBrew("carbon_plate", CARBON_SUSPENSION, NMItems.sealingResin, null, null,
                 NMItems.graphite, NMItems.carbonPlate, 2, 4.0F);
-        industrialBrew("platinum_mesh", ETCHING_BATH, NMItems.ash, null, null,
+        industrialBrew("platinum_mesh", ETCHING_BATH, NMItems.ash, JourneyFlower.RIME_BELL.flower, null,
                 NMItems.etchedPlatinum, NMItems.platinumMesh, 2, 6.0F);
         industrialBrew("filter_cartridge", CARBON_SUSPENSION, NMItems.sealingResin, null, null,
                 NMItems.porousCeramic, NMItems.filterCartridge, 2, 4.0F);
         industrialBrew("insulated_seal", CARBON_SUSPENSION, NMItems.sealingResin, null, null,
                 NMItems.carbonPlate, NMItems.insulatedSeal, 2, 4.0F);
-        industrialBrew("carbon_electrode", ETCHING_BATH, NMItems.quartzDust, null, null,
+        industrialBrew("carbon_electrode", ETCHING_BATH, NMItems.quartzDust, JourneyFlower.MAGMA_BLOSSOM.flower, null,
                 NMItems.carbonPlate, NMItems.carbonElectrode, 2, 6.0F);
-        industrialBrew("platinum_flux", ETCHING_BATH, NMItems.quartzDust, null, null,
+        industrialBrew("platinum_flux", ETCHING_BATH, NMItems.quartzDust, JourneyFlower.ASH_FERN.flower, null,
                 NMItems.platinumIngot, NMItems.platinumFlux, 2, 6.0F);
         industrialBrew("platinum_catalyst", ETCHING_BATH, NMItems.platinumFlux, NMItems.filterCartridge,
                 NMItems.carbonElectrode, NMItems.platinumMesh, NMItems.platinumCatalyst, 2, 18.0F);

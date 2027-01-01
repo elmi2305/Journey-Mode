@@ -166,6 +166,7 @@ public class NMBlocks {
     public static BlockMetaMultiTextured netherProgressionGems;
     public static Block fertileNetherrack;
     public static Block netherFarmland;
+    public static Block netherPlanter;
     public static Block cisternStirrer;
     public static Block cisternDrain;
     public static final int META_RED_GEM = 0;
@@ -477,6 +478,9 @@ public class NMBlocks {
 
         netherFarmland = new BlockNetherFarmland(2433);
         Item.itemsList[netherFarmland.blockID] = new NMNetherItemBlock(netherFarmland.blockID - 256);
+
+        netherPlanter = new BlockNetherPlanter(2803);
+        Item.itemsList[netherPlanter.blockID] = new NMNetherItemBlock(netherPlanter.blockID - 256);
 
         cisternStirrer = new BlockCisternStirrer(2434);
         Item.itemsList[cisternStirrer.blockID] = new NMNetherItemBlock(cisternStirrer.blockID - 256);

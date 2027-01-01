@@ -209,7 +209,7 @@ public abstract class MinecraftMixin {
 
     @ModifyArg(method = "startGame", at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/Display;setTitle(Ljava/lang/String;)V"))
     private String changeWindowText(String newTitle){
-        return newTitle + " | Journey Mode v"+ AddonHandler.getModByID(NMFields.modID).getVersionString();
+        return newTitle + " | Journey Mode " + AddonHandler.getModByID(NMFields.modID).getVersionString().replace('-', ' ');
     }
 
     @Inject(method = "startGame", at = @At("TAIL"))
@@ -225,7 +225,9 @@ public abstract class MinecraftMixin {
 
     @Inject(method = "screenshotListener", at = @At(value = "HEAD"))
     private void manageKeybinds(CallbackInfo ci) {
-        if (Keyboard.isKeyDown(NightmareKeyBindings.nmZoomHold.keyCode) && this.currentScreen == null) {
+        boolean scaryZoomLocked = com.itlesports.nightmaremode.client.ScaryEvents.isZoomLocked();
+        if ((Keyboard.isKeyDown(NightmareKeyBindings.nmZoomHold.keyCode) && this.currentScreen == null)
+                || (scaryZoomLocked && this.wasZooming)) {
             if (!this.wasZooming) {
                 this.originalFov = this.gameSettings.fovSetting;
                 this.wasZooming = true;

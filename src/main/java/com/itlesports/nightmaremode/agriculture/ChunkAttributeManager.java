@@ -4,6 +4,7 @@ import btw.block.BTWBlocks;
 import btw.block.blocks.CarrotBlockBase;
 import btw.block.blocks.HempCropBlock;
 import btw.block.blocks.HempCropBlockRoots;
+import btw.block.blocks.PlanterBlock;
 import btw.block.blocks.PotatoBlock;
 import btw.block.blocks.WheatCropBlock;
 import btw.block.blocks.WheatCropTopBlock;
@@ -144,7 +145,7 @@ public final class ChunkAttributeManager {
     public static boolean hasEffectiveFertilizer(World world, int x, int y, int z, Block crop) {
         FarmlandPosition farmland = findFarmland(world, x, y, z);
         return farmland != null
-                && world.getBlockId(farmland.x, farmland.y, farmland.z) == BTWBlocks.fertilizedFarmland.blockID
+                && hasActiveFertilizer(world, farmland.x, farmland.y, farmland.z)
                 && fertilizerFeedsCrop(getFertilizer(world, farmland.x, farmland.y, farmland.z), crop);
     }
 
@@ -158,7 +159,7 @@ public final class ChunkAttributeManager {
             return false;
         }
         if (world.isRemote) {
-            return world.getBlockId(farmland.x, farmland.y, farmland.z) != BTWBlocks.fertilizedFarmland.blockID;
+            return !isVisuallyFertilized(world, farmland.x, farmland.y, farmland.z);
         }
 
         expireFertilizer(world, farmland.x, farmland.y, farmland.z);
@@ -168,7 +169,7 @@ public final class ChunkAttributeManager {
 
         int metadata = world.getBlockMetadata(farmland.x, farmland.y, farmland.z);
         int farmlandId = world.getBlockId(farmland.x, farmland.y, farmland.z);
-        if (farmlandId != BTWBlocks.farmland.blockID && farmlandId != NMBlocks.netherFarmland.blockID) {
+        if (!isFarmlandBlock(world, farmland.x, farmland.y, farmland.z)) {
             return false;
         }
         if (farmlandId == BTWBlocks.farmland.blockID) {
@@ -179,6 +180,11 @@ public final class ChunkAttributeManager {
                     BTWBlocks.fertilizedFarmland.blockID,
                     metadata
             );
+        } else if (farmlandId == BTWBlocks.planterWithSoil.blockID
+                || NMBlocks.netherPlanter != null && farmlandId == NMBlocks.netherPlanter.blockID) {
+            world.setBlockMetadataWithNotify(farmland.x, farmland.y, farmland.z, metadata | 2, 3);
+        } else if (farmlandId == BTWBlocks.planter.blockID && metadata == PlanterBlock.TYPE_SOIL) {
+            world.setBlockMetadataWithNotify(farmland.x, farmland.y, farmland.z, PlanterBlock.TYPE_SOIL_FERTILIZED, 3);
         }
 
         Chunk chunk = world.getChunkFromChunkCoords(farmland.x >> 4, farmland.z >> 4);
@@ -214,8 +220,7 @@ public final class ChunkAttributeManager {
     }
 
     public static boolean hasActiveFertilizer(World world, int x, int y, int z) {
-        int farmlandId = world.getBlockId(x, y, z);
-        if (farmlandId != BTWBlocks.fertilizedFarmland.blockID && farmlandId != NMBlocks.netherFarmland.blockID) {
+        if (!isFarmlandBlock(world, x, y, z)) {
             return false;
         }
         ChunkAttributes.FertilizerData data = get(world, x, z)
@@ -231,9 +236,7 @@ public final class ChunkAttributeManager {
         ChunkAttributes attributes = get(chunk);
         ChunkAttributes.FertilizerData data = attributes.getFarmlandFertilizer(x & 15, y, z & 15);
         int farmlandId = world.getBlockId(x, y, z);
-        boolean isFertilizedFarmland = farmlandId == BTWBlocks.fertilizedFarmland.blockID
-                || farmlandId == NMBlocks.netherFarmland.blockID;
-        if (!isFertilizedFarmland) {
+        if (!isFarmlandBlock(world, x, y, z)) {
             if (data != null) {
                 attributes.clearFarmlandFertilizer(x & 15, y, z & 15);
                 chunk.setChunkModified();
@@ -242,11 +245,19 @@ public final class ChunkAttributeManager {
         }
         if (data == null || data.isExpired(world.getTotalWorldTime())) {
             int metadata = world.getBlockMetadata(x, y, z);
-            attributes.clearFarmlandFertilizer(x & 15, y, z & 15);
+            if (data != null) {
+                attributes.clearFarmlandFertilizer(x & 15, y, z & 15);
+                chunk.setChunkModified();
+            }
             if (farmlandId == BTWBlocks.fertilizedFarmland.blockID) {
                 world.setBlockAndMetadataWithNotify(x, y, z, BTWBlocks.farmland.blockID, metadata);
+            } else if ((farmlandId == BTWBlocks.planterWithSoil.blockID
+                    || NMBlocks.netherPlanter != null && farmlandId == NMBlocks.netherPlanter.blockID)
+                    && (metadata & 2) != 0) {
+                world.setBlockMetadataWithNotify(x, y, z, metadata & ~2, 3);
+            } else if (farmlandId == BTWBlocks.planter.blockID && metadata == PlanterBlock.TYPE_SOIL_FERTILIZED) {
+                world.setBlockMetadataWithNotify(x, y, z, PlanterBlock.TYPE_SOIL, 3);
             }
-            chunk.setChunkModified();
         }
     }
 
@@ -534,18 +545,16 @@ public final class ChunkAttributeManager {
     }
 
     private static FarmlandPosition findFarmland(World world, int x, int y, int z) {
-        int blockId = world.getBlockId(x, y, z);
-        if (isFarmlandBlock(blockId)) {
+        if (isFarmlandBlock(world, x, y, z)) {
             return new FarmlandPosition(x, y, z);
         }
 
-        Block target = Block.blocksList[blockId];
+        Block target = Block.blocksList[world.getBlockId(x, y, z)];
         if (target == null || !isSupportedPlant(target)) {
             return null;
         }
         for (int offset = 1; offset <= 2; ++offset) {
-            int belowId = world.getBlockId(x, y - offset, z);
-            if (isFarmlandBlock(belowId)) {
+            if (isFarmlandBlock(world, x, y - offset, z)) {
                 return new FarmlandPosition(x, y - offset, z);
             }
         }
@@ -553,20 +562,46 @@ public final class ChunkAttributeManager {
     }
 
     private static FarmlandPosition findFarmlandForApplication(World world, int x, int y, int z) {
-        int blockId = world.getBlockId(x, y, z);
-        if (isFarmlandBlock(blockId)) {
+        if (isFarmlandBlock(world, x, y, z)) {
             return new FarmlandPosition(x, y, z);
         }
-        int belowId = world.getBlockId(x, y - 1, z);
-        if (isFarmlandBlock(belowId)) {
+        if (isFarmlandBlock(world, x, y - 1, z)) {
             return new FarmlandPosition(x, y - 1, z);
         }
         return null;
     }
 
-    private static boolean isFarmlandBlock(int blockId) {
-        return blockId == BTWBlocks.farmland.blockID || blockId == BTWBlocks.fertilizedFarmland.blockID
-                || NMBlocks.netherFarmland != null && blockId == NMBlocks.netherFarmland.blockID;
+    private static boolean isFarmlandBlock(World world, int x, int y, int z) {
+        int blockId = world.getBlockId(x, y, z);
+        if (blockId == Block.tilledField.blockID
+                || blockId == BTWBlocks.farmland.blockID
+                || blockId == BTWBlocks.fertilizedFarmland.blockID
+                || blockId == BTWBlocks.planterWithSoil.blockID
+                || NMBlocks.netherFarmland != null && blockId == NMBlocks.netherFarmland.blockID
+                || NMBlocks.netherPlanter != null && blockId == NMBlocks.netherPlanter.blockID
+                || NMBlocks.endFarmland != null && blockId == NMBlocks.endFarmland.blockID) {
+            return true;
+        }
+        if (blockId == BTWBlocks.planter.blockID) {
+            int meta = world.getBlockMetadata(x, y, z);
+            return meta == PlanterBlock.TYPE_SOIL || meta == PlanterBlock.TYPE_SOIL_FERTILIZED;
+        }
+        return false;
+    }
+
+    private static boolean isVisuallyFertilized(World world, int x, int y, int z) {
+        int blockId = world.getBlockId(x, y, z);
+        if (blockId == BTWBlocks.fertilizedFarmland.blockID) {
+            return true;
+        }
+        if (blockId == BTWBlocks.planterWithSoil.blockID
+                || NMBlocks.netherPlanter != null && blockId == NMBlocks.netherPlanter.blockID) {
+            return (world.getBlockMetadata(x, y, z) & 2) != 0;
+        }
+        if (blockId == BTWBlocks.planter.blockID) {
+            return world.getBlockMetadata(x, y, z) == PlanterBlock.TYPE_SOIL_FERTILIZED;
+        }
+        return false;
     }
 
     private static FishTotals getFishTotals(World world, int blockX, int blockZ) {
